@@ -14,7 +14,7 @@ function bounded(value: string | undefined, fallback: number | undefined, min: n
   return Math.min(max, Math.max(min, Math.trunc(parsed)));
 }
 
-const MODES: PrintMode[] = ["month", "week", "day", "quarter"];
+const MODES: PrintMode[] = ["month", "week", "day", "quarter", "year", "agenda"];
 
 export default async function PrintPage({ searchParams }: PageProps) {
   const params = await searchParams;
