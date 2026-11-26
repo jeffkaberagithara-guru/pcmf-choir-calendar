@@ -211,7 +211,7 @@ export function EventEditorDialog({ event, occurrenceDate, open, onClose, onSave
     >
       <form className="space-y-5" onSubmit={(submitEvent) => { submitEvent.preventDefault(); void save(); }} noValidate>
         <Field label="Event title" htmlFor="edit-title" error={errors.title} required>
-          <TextInput id="edit-title" value={form.title} onChange={(change) => set("title", change.target.value)} aria-invalid={Boolean(errors.title)} />
+          <TextInput id="edit-title" data-autofocus value={form.title} onChange={(change) => set("title", change.target.value)} aria-invalid={Boolean(errors.title)} />
         </Field>
 
         <div className="grid gap-4 sm:grid-cols-2">
