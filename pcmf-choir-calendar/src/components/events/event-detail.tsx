@@ -4,11 +4,13 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  ArrowLeft, CalendarDays, Clock3, Copy, Download, MapPin, Paperclip,
+  ArrowLeft, CalendarDays, ClipboardList, Clock3, Copy, Download, MapPin, Paperclip,
   Pencil, Trash2, UserRound, UsersRound,
 } from "lucide-react";
 import { useApp } from "@/components/providers/app-provider";
-import { useAllCategories, useEvents, useFollowUps } from "@/hooks/use-choir-data";
+import {
+  useAllCategories, useEvents, useFollowUps, useResponsibilities,
+} from "@/hooks/use-choir-data";
 import { Dialog } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Field, SelectInput } from "@/components/ui/field";
@@ -23,7 +25,7 @@ import {
   deleteEvent, duplicateEvent, setEventStatus, type EditScope,
 } from "@/lib/offline/repository";
 import {
-  EVENT_STATUSES, STATUS_CLASSES, STATUS_LABELS, TASK_STATUS_LABELS,
+  EVENT_STATUSES, STATUS_CLASSES, STATUS_LABELS, TASK_STATUS_CLASSES, TASK_STATUS_LABELS,
 } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 import type { EventStatus } from "@/types";
@@ -38,6 +40,7 @@ export function EventDetail({ id, occurrenceDate }: Props) {
   const { permissions, settings, session, toast } = useApp();
   const events = useEvents();
   const followUps = useFollowUps();
+  const responsibilities = useResponsibilities();
   const categories = useAllCategories();
   const [editing, setEditing] = useState(false);
   const [statusOpen, setStatusOpen] = useState(false);
@@ -83,6 +86,7 @@ export function EventDetail({ id, occurrenceDate }: Props) {
   const recurring = event.recurrence.frequency !== "none" && !event.isException;
   const canScope = recurring && Boolean(validOccurrenceDate);
   const relatedTasks = followUps.filter((task) => task.eventId === event.id);
+  const relatedResponsibilities = responsibilities.filter((item) => item.eventId === event.id);
   const displayDate = validOccurrenceDate ?? event.startDate;
   const displayEndDate = occurrenceEndDate({ event, date: displayDate });
 
@@ -132,7 +136,7 @@ export function EventDetail({ id, occurrenceDate }: Props) {
 
   return (
     <>
-      <Link href="/events" className="mb-5 inline-flex items-center gap-2 text-sm text-muted hover:text-ink">
+      <Link href="/events" className="mb-5 inline-flex items-center gap-2 text-sm text-muted hover:text-accent-text">
         <ArrowLeft size={16} aria-hidden="true" /> All events
       </Link>
 
@@ -143,9 +147,9 @@ export function EventDetail({ id, occurrenceDate }: Props) {
         actions={permissions.canManageEvents ? (
           <>
             <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void copy()} aria-label="Duplicate event"><Copy size={15} aria-hidden="true" /><span className="hidden sm:inline">Duplicate</span></button>
-            <button type="button" className="btn btn-secondary" onClick={() => { setNextStatus(event.status); setStatusScope("all"); setStatusOpen(true); }}><CalendarDays size={15} aria-hidden="true" /> Status</button>
-            <button type="button" className="btn btn-secondary" onClick={() => setEditing(true)}><Pencil size={15} aria-hidden="true" /> Edit</button>
-            <button type="button" className="btn btn-danger" onClick={() => { setDeleteScope("all"); setDeleteOpen(true); }} aria-label="Delete event"><Trash2 size={16} aria-hidden="true" /><span className="hidden sm:inline">Delete</span></button>
+            <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => { setNextStatus(event.status); setStatusScope("all"); setStatusOpen(true); }}><CalendarDays size={15} aria-hidden="true" /> Status</button>
+            <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setEditing(true)}><Pencil size={15} aria-hidden="true" /> Edit</button>
+            <button type="button" className="btn btn-danger" disabled={busy} onClick={() => { setDeleteScope("all"); setDeleteOpen(true); }} aria-label="Delete event"><Trash2 size={16} aria-hidden="true" /><span className="hidden sm:inline">Delete</span></button>
           </>
         ) : undefined}
       />
@@ -153,32 +157,38 @@ export function EventDetail({ id, occurrenceDate }: Props) {
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="space-y-5">
           <section className="panel overflow-hidden">
-            <div className="h-1.5" style={{ backgroundColor: color.bg }} aria-hidden="true" />
+            <div className="h-1.5" style={{ backgroundColor: color.text }} aria-hidden="true" />
             <div className="p-5 sm:p-7">
               <div className="flex flex-wrap items-center gap-2">
                 <span className={cn("chip", STATUS_CLASSES[event.status])}>{STATUS_LABELS[event.status]}</span>
-                {event.visibility === "private" ? <span className="chip bg-surface-3 text-muted">Private</span> : null}
-                {event.isException ? <span className="chip bg-gold-soft text-gold-text">Series exception</span> : null}
+                {event.visibility === "private" ? <span className="chip bg-surface-subtle text-muted">Private</span> : null}
+                {event.isException ? <span className="chip bg-caution-soft text-caution-text">Series exception</span> : null}
               </div>
-              <dl className="mt-6 grid gap-5 sm:grid-cols-2">
-                <div>
+              <p className="mt-5 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.08em] text-muted">
+                <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: color.text }} aria-hidden="true" />
+                {category?.name ?? "Uncategorised"}
+              </p>
+              <dl className="mt-4 grid gap-3 sm:grid-cols-2">
+                <div className="rounded-xl border border-line bg-surface-subtle p-3.5">
                   <dt className="eyebrow">Date</dt>
-                  <dd className="mt-1 text-sm font-semibold text-ink">{formatDisplayDate(displayDate, settings.dateFormat)}{displayEndDate > displayDate ? ` – ${formatDisplayDate(displayEndDate, settings.dateFormat)}` : ""}</dd>
+                  <dd className="mt-1.5 text-sm font-semibold text-ink">
+                    {formatDisplayDate(displayDate, settings.dateFormat)}{displayEndDate > displayDate ? ` – ${formatDisplayDate(displayEndDate, settings.dateFormat)}` : ""}
+                  </dd>
                 </div>
-                <div>
+                <div className="rounded-xl border border-line bg-surface-subtle p-3.5">
                   <dt className="eyebrow">Time</dt>
-                  <dd className="mt-1 flex items-center gap-2 text-sm font-semibold text-ink">
-                    <Clock3 size={15} aria-hidden="true" className="text-faint" />
+                  <dd className="mt-1.5 flex items-center gap-2 text-sm font-semibold text-ink">
+                    <Clock3 size={15} aria-hidden="true" className="shrink-0 text-faint" />
                     {event.allDay ? "All day" : `${formatTime(event.startTime, settings.timeFormat)} – ${formatTime(event.endTime, settings.timeFormat)}`}
                   </dd>
                 </div>
-                <div>
+                <div className="rounded-xl border border-line bg-surface-subtle p-3.5">
                   <dt className="eyebrow">Venue</dt>
-                  <dd className="mt-1 flex items-center gap-2 text-sm text-ink"><MapPin size={15} aria-hidden="true" className="text-faint" /> {event.location || "Not set"}</dd>
+                  <dd className="mt-1.5 flex items-center gap-2 text-sm text-ink"><MapPin size={15} aria-hidden="true" className="shrink-0 text-faint" /> {event.location || "Not set"}</dd>
                 </div>
-                <div>
+                <div className="rounded-xl border border-line bg-surface-subtle p-3.5">
                   <dt className="eyebrow">Coordinator</dt>
-                  <dd className="mt-1 flex items-center gap-2 text-sm text-ink"><UserRound size={15} aria-hidden="true" className="text-faint" /> {event.coordinator || "Not assigned"}</dd>
+                  <dd className="mt-1.5 flex items-center gap-2 text-sm text-ink"><UserRound size={15} aria-hidden="true" className="shrink-0 text-faint" /> {event.coordinator || "Not assigned"}</dd>
                 </div>
               </dl>
               <div className="mt-7 border-t border-line pt-5">
@@ -193,18 +203,24 @@ export function EventDetail({ id, occurrenceDate }: Props) {
           {event.assignedPeople.length > 0 ? (
             <section className="panel p-5 sm:p-7">
               <p className="eyebrow">Assigned people</p>
-              <p className="mt-2 flex items-start gap-2 text-sm text-ink"><UsersRound size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-faint" /> {event.assignedPeople.join(", ")}</p>
+              <ul className="mt-3 flex flex-wrap gap-2">
+                {event.assignedPeople.map((person) => (
+                  <li key={person} className="chip bg-surface-muted text-ink">
+                    <UsersRound size={13} aria-hidden="true" className="text-faint" /> {person}
+                  </li>
+                ))}
+              </ul>
             </section>
           ) : null}
 
           {event.attachments.length > 0 ? (
             <section className="panel p-5 sm:p-7">
               <p className="eyebrow">Attachments</p>
-              <ul className="mt-3 divide-y divide-line">
+              <ul className="mt-3 space-y-2">
                 {event.attachments.map((attachment) => {
                   const href = safeAttachmentHref(attachment.dataUrl || attachment.url);
                   return (
-                    <li key={attachment.id} className="flex items-center gap-3 py-3">
+                    <li key={attachment.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface-subtle px-3 py-3">
                       <Paperclip size={16} aria-hidden="true" className="shrink-0 text-faint" />
                       <span className="min-w-0 flex-1 truncate text-sm text-ink">{attachment.name}</span>
                       <span className="text-xs text-faint">{Math.round(attachment.size / 1024)} KB</span>
@@ -229,14 +245,38 @@ export function EventDetail({ id, occurrenceDate }: Props) {
               <Link href={`/follow-ups?event=${event.id}`} className="btn btn-secondary btn-sm">Open follow-ups</Link>
             </div>
             {relatedTasks.length === 0 ? (
-              <p className="mt-4 rounded-lg border border-line bg-surface-2/40 p-4 text-sm text-muted">No follow-up tasks recorded yet.</p>
+              <p className="mt-4 rounded-xl border border-line bg-note p-4 text-sm text-muted">No follow-up tasks recorded yet.</p>
             ) : (
-              <ul className="mt-4 divide-y divide-line">
+              <ul className="mt-4 space-y-2">
                 {relatedTasks.map((task) => (
-                  <li key={task.id} className="flex flex-wrap items-center gap-3 py-3">
-                    <Link href={`/follow-ups?event=${event.id}`} className="min-w-0 flex-1 truncate text-sm font-medium text-ink hover:underline">{task.title}</Link>
+                  <li key={task.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-line px-3 py-3">
+                    <Link href={`/follow-ups?event=${event.id}`} className="min-w-0 flex-1 text-sm font-medium text-ink hover:text-accent-text hover:underline">{task.title}</Link>
                     <span className="text-xs text-muted">{task.assignee || "Unassigned"}</span>
-                    <span className="chip bg-surface-3 text-muted">{TASK_STATUS_LABELS[task.status]}</span>
+                    <span className={cn("chip", TASK_STATUS_CLASSES[task.status])}>{TASK_STATUS_LABELS[task.status]}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section className="panel p-5 sm:p-7">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="eyebrow">Responsibilities</p>
+                <p className="mt-1 text-xs text-muted">Standing duties linked to this activity.</p>
+              </div>
+              <Link href={`/responsibilities?event=${event.id}`} className="btn btn-secondary btn-sm">Open responsibilities</Link>
+            </div>
+            {relatedResponsibilities.length === 0 ? (
+              <p className="mt-4 rounded-xl border border-line bg-note p-4 text-sm text-muted">No responsibilities recorded yet.</p>
+            ) : (
+              <ul className="mt-4 space-y-2">
+                {relatedResponsibilities.map((responsibility) => (
+                  <li key={responsibility.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-line px-3 py-3">
+                    <ClipboardList size={16} aria-hidden="true" className="shrink-0 text-faint" />
+                    <Link href={`/responsibilities?event=${event.id}`} className="min-w-0 flex-1 text-sm font-medium text-ink hover:text-accent-text hover:underline">{responsibility.title}</Link>
+                    <span className="text-xs text-muted">{responsibility.person || "Unassigned"}</span>
+                    <span className={cn("chip", TASK_STATUS_CLASSES[responsibility.status])}>{TASK_STATUS_LABELS[responsibility.status]}</span>
                   </li>
                 ))}
               </ul>
@@ -248,17 +288,17 @@ export function EventDetail({ id, occurrenceDate }: Props) {
           <section className="panel p-5">
             <p className="eyebrow">At a glance</p>
             <dl className="mt-4 space-y-3 text-xs">
-              <div className="flex justify-between gap-3"><dt className="text-muted">Category</dt><dd className="text-right font-semibold text-ink">{category?.name ?? "Uncategorised"}</dd></div>
-              <div className="flex justify-between gap-3"><dt className="text-muted">Group</dt><dd className="text-right font-semibold text-ink">{category?.group ?? "—"}</dd></div>
-              <div className="flex justify-between gap-3"><dt className="text-muted">Visibility</dt><dd className="text-right font-semibold text-ink">{event.visibility === "private" ? "Organisers only" : "All members"}</dd></div>
-              <div className="flex justify-between gap-3"><dt className="text-muted">Last updated</dt><dd className="text-right font-semibold text-ink">{formatDisplayDate(event.updatedAt.slice(0, 10), settings.dateFormat)}</dd></div>
-              <div className="flex justify-between gap-3"><dt className="text-muted">Sync state</dt><dd className="text-right font-semibold text-ink">{event.syncState}</dd></div>
+              <div className="flex justify-between gap-3 border-b border-line pb-3"><dt className="text-muted">Category</dt><dd className="text-right font-semibold text-ink">{category?.name ?? "Uncategorised"}</dd></div>
+              <div className="flex justify-between gap-3 border-b border-line pb-3"><dt className="text-muted">Group</dt><dd className="text-right font-semibold text-ink">{category?.group ?? "—"}</dd></div>
+              <div className="flex justify-between gap-3 border-b border-line pb-3"><dt className="text-muted">Visibility</dt><dd className="text-right font-semibold text-ink">{event.visibility === "private" ? "Organisers only" : "All members"}</dd></div>
+              <div className="flex justify-between gap-3 border-b border-line pb-3"><dt className="text-muted">Last updated</dt><dd className="text-right font-semibold text-ink">{formatDisplayDate(event.updatedAt.slice(0, 10), settings.dateFormat)}</dd></div>
+              <div className="flex justify-between gap-3"><dt className="text-muted">Sync state</dt><dd className="text-right font-semibold capitalize text-ink">{event.syncState}</dd></div>
             </dl>
           </section>
 
           {permissions.canViewPrivate && event.internalNotes ? (
-            <section className="panel border-gold/40 bg-gold-soft/40 p-5">
-              <p className="eyebrow">Internal notes</p>
+            <section className="panel border border-line bg-note p-5">
+              <p className="eyebrow text-caution-text">Internal notes</p>
               <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-ink">{event.internalNotes}</p>
             </section>
           ) : null}
@@ -275,7 +315,7 @@ export function EventDetail({ id, occurrenceDate }: Props) {
         footer={
           <>
             <button type="button" className="btn btn-ghost" onClick={() => setStatusOpen(false)}>Cancel</button>
-            <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void changeStatus()}>Update status</button>
+            <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void changeStatus()}>{busy ? "Updating…" : "Update status"}</button>
           </>
         }
       >
@@ -305,7 +345,7 @@ export function EventDetail({ id, occurrenceDate }: Props) {
         footer={
           <>
             <button type="button" className="btn btn-ghost" onClick={() => setDeleteOpen(false)}>Cancel</button>
-            <button type="button" className="btn btn-danger" disabled={busy} onClick={() => void remove()}>Delete event</button>
+            <button type="button" className="btn btn-danger" disabled={busy} onClick={() => void remove()}>{busy ? "Deleting…" : "Delete event"}</button>
           </>
         }
       >
