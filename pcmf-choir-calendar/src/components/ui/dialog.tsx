@@ -26,6 +26,13 @@ export function focusFirstInvalid(container: HTMLElement | null): boolean {
   return true;
 }
 
+export function dialogFocusTarget(panel: HTMLElement | null, close: HTMLElement | null): HTMLElement | null {
+  if (!panel) return close;
+  return panel.querySelector<HTMLElement>("[data-autofocus]")
+    ?? panel.querySelector<HTMLElement>('input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled])')
+    ?? close;
+}
+
 export function Dialog({ open, onClose, title, description, children, footer, size = "md" }: DialogProps) {
   const generatedId = useId();
   const titleId = `${generatedId}-title`;
@@ -44,7 +51,7 @@ export function Dialog({ open, onClose, title, description, children, footer, si
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const timer = window.setTimeout(() => {
-      if (!focusFirstInvalid(panelRef.current)) closeRef.current?.focus();
+      if (!focusFirstInvalid(panelRef.current)) dialogFocusTarget(panelRef.current, closeRef.current)?.focus();
     }, 30);
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
