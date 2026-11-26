@@ -255,8 +255,32 @@ $$;
 
 revoke all on function public.sync_apply_mutation(text, text, jsonb, integer, text) from public;
 grant execute on function public.sync_apply_mutation(text, text, jsonb, integer, text) to authenticated;
-grant select on public.profiles, public.event_categories, public.events,
+
+drop view if exists public.events_readable;
+create view public.events_readable with (security_barrier = true) as
+select
+  e.id, e.title, e.category_id, e.start_date, e.end_date, e.start_time, e.end_time,
+  e.all_day, e.location, e.description, e.coordinator, e.status, e.recurrence,
+  e.series_id, e.is_exception, e.original_date, e.excluded_dates, e.assigned_people,
+  e.visibility,
+  case
+    when exists (
+      select 1 from public.profiles p
+      where p.id = auth.uid() and p.role in ('super_admin', 'calendar_admin', 'event_coordinator')
+    ) then e.internal_notes
+    else '' end as internal_notes,
+  e.attachments, e.created_by, e.created_at, e.updated_at, e.deleted_at, e.version
+from public.events e
+where e.visibility <> 'private'
+  or exists (
+    select 1 from public.profiles p
+    where p.id = auth.uid() and p.role in ('super_admin', 'calendar_admin', 'event_coordinator')
+  );
+
+revoke select on public.events from authenticated;
+grant select on public.profiles, public.event_categories,
   public.follow_up_tasks, public.responsibilities to authenticated;
+grant select on public.events_readable to authenticated;
 
 -- Optional helper to grant an invited member an organiser role.
 create or replace function public.set_profile_role(p_user uuid, p_role text, p_name text default null)
