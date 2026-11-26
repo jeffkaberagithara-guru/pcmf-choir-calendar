@@ -92,7 +92,7 @@ export function Dialog({ open, onClose, title, description, children, footer, si
       <div
         aria-hidden="true"
         tabIndex={-1}
-        className="absolute inset-0 bg-[#0b1713]/55 backdrop-blur-[2px] animate-fade"
+        className="absolute inset-0 bg-overlay/55 backdrop-blur-[2px] animate-fade"
         onClick={onClose}
       />
       <div
