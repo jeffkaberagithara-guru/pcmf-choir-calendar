@@ -196,7 +196,7 @@ export function QuickAddDialog() {
     >
       <form className="space-y-5" onSubmit={(event) => { event.preventDefault(); void submit(false); }} noValidate>
         <Field label="Event title" htmlFor="event-title" error={errors.title} required>
-          <TextInput id="event-title" autoFocus value={form.title} onChange={(event) => set("title", event.target.value)} placeholder="e.g. Choir rehearsal" aria-invalid={Boolean(errors.title)} />
+          <TextInput id="event-title" data-autofocus value={form.title} onChange={(event) => set("title", event.target.value)} placeholder="e.g. Choir rehearsal" aria-invalid={Boolean(errors.title)} />
         </Field>
 
         <div className="grid gap-4 sm:grid-cols-2">
