@@ -8,6 +8,7 @@ import {
   ListTodo, Menu, Moon, Plus, RefreshCw, Search, Settings, Sun, UserRound,
   UsersRound, X, Monitor, LogOut,
 } from "lucide-react";
+import { BrandLogo } from "@/components/layout/brand-logo";
 import { useApp } from "@/components/providers/app-provider";
 import { formatInNairobi } from "@/lib/dates";
 import { ROLE_LABELS } from "@/lib/permissions";
@@ -33,9 +34,8 @@ function pageTitle(pathname: string): string {
 function Brand() {
   return (
     <Link href="/calendar" className="group flex items-center gap-3 rounded-lg focus-visible:outline-offset-4" aria-label="PCMF Choir home">
-      <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] border border-brand/25 bg-brand text-[15px] font-semibold tracking-[0.06em] text-bg group-hover:bg-brand-hover dark:border-brand/40 dark:text-bg">
-        P
-        <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-gold" aria-hidden="true" />
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] border border-brand/25 bg-brand p-1 group-hover:bg-brand-hover dark:border-brand/40">
+        <BrandLogo size={40} className="h-full w-full" priority />
       </span>
       <span className="hidden min-w-0 sm:block">
         <span className="block text-[13px] font-bold uppercase leading-tight tracking-[0.13em] text-ink">PCMF Choir</span>

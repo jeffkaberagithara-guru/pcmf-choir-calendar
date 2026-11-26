@@ -5,6 +5,7 @@ import {
   ArrowRight, CalendarDays, Eye, ListTodo, LockKeyhole,
   Music2, ShieldCheck, type LucideIcon,
 } from "lucide-react";
+import { BrandLogo } from "@/components/layout/brand-logo";
 import { useApp } from "@/components/providers/app-provider";
 import { ROLE_LABELS } from "@/lib/permissions";
 import type { Role } from "@/types";
@@ -47,7 +48,9 @@ export default function WelcomePage() {
         <div className="pointer-events-none absolute -right-28 -top-28 h-96 w-96 rounded-full border border-bg/10" aria-hidden="true" />
         <div className="pointer-events-none absolute -bottom-40 -left-20 h-[28rem] w-[28rem] rounded-full border border-bg/10" aria-hidden="true" />
         <div className="relative flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-[10px] border border-bg/30 text-lg font-semibold">P</span>
+          <span className="flex h-11 w-11 items-center justify-center rounded-[10px] border border-bg/20 bg-bg p-1.5 shadow-panel">
+            <BrandLogo size={44} className="h-full w-full" priority />
+          </span>
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.16em]">PCMF Choir</p>
             <p className="text-[10px] uppercase tracking-[0.18em] text-bg/60">Calendar &amp; Events</p>

@@ -3,7 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, KeyRound } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
+import { BrandLogo } from "@/components/layout/brand-logo";
 import { useApp } from "@/components/providers/app-provider";
 import { Field, TextInput } from "@/components/ui/field";
 
@@ -72,7 +73,9 @@ export default function SignInPage() {
       <div className="w-full max-w-md">
         <Link href="/welcome" className="inline-flex items-center gap-2 text-sm text-muted hover:text-ink"><ArrowLeft size={16} aria-hidden="true" /> Back</Link>
         <div className="panel mt-6 p-6 sm:p-8">
-          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-soft text-brand-text"><KeyRound size={20} aria-hidden="true" /></span>
+          <span className="flex h-11 w-11 items-center justify-center rounded-xl border border-line bg-bg p-1.5 shadow-panel">
+            <BrandLogo size={44} className="h-full w-full" priority />
+          </span>
           <p className="eyebrow mt-6">Shared calendar</p>
           <h1 className="editorial-title mt-2 text-3xl text-ink">Sign in</h1>
           <p className="mt-2 text-sm text-muted">Use the account invited by your choir administrator.</p>

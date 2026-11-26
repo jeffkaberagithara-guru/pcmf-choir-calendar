@@ -1,4 +1,4 @@
-const CACHE = "pcmf-shell-v1";
+const CACHE = "pcmf-shell-v2";
 const SHELL = [
   "/calendar",
   "/calendar/day",
@@ -12,8 +12,14 @@ const SHELL = [
   "/welcome",
   "/signin",
   "/offline.html",
+  "/PCMF Logo.png",
+  "/favicon.ico",
+  "/favicon.svg",
+  "/icons/favicon-32.png",
+  "/icons/icon-192.png",
+  "/icons/apple-touch-icon.png",
 ];
-const CRITICAL = ["/calendar", "/offline.html"];
+const CRITICAL = ["/calendar", "/offline.html", "/PCMF Logo.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -78,7 +84,7 @@ self.addEventListener("fetch", (event) => {
     caches.match(request).then((cached) => {
       if (cached) return cached;
       return fetch(request).then((response) => {
-        if (response.ok && (url.pathname.startsWith("/_next/") || url.pathname.startsWith("/icons/") || url.pathname.startsWith("/fonts/"))) {
+        if (response.ok && (url.pathname.startsWith("/_next/") || url.pathname.startsWith("/icons/") || url.pathname.startsWith("/fonts/") || url.pathname === "/PCMF%20Logo.png")) {
           void caches.open(CACHE).then((cache) => cache.put(request, response.clone())).catch(() => undefined);
         }
         return response;
