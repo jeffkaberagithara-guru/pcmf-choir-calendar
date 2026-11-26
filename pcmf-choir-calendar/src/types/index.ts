@@ -165,8 +165,8 @@ export interface AppSettings {
   initialYear: number;
   dateFormat: "dd MMM yyyy" | "MMM d, yyyy" | "yyyy-MM-dd";
   timeFormat: "24h" | "12h";
-  weekStart: 0 | 1;
-  timezone: "Africa/Nairobi" | "UTC" | "Europe/London";
+  weekStart: 1;
+  timezone: "Africa/Nairobi";
 }
 
 export interface EventOccurrence {
