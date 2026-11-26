@@ -23,7 +23,6 @@ import type {
 } from "@/types";
 
 const ROLES: Role[] = ["choir_member", "event_coordinator", "calendar_admin", "super_admin"];
-const TIMEZONES = ["Africa/Nairobi", "UTC", "Europe/London"] as const;
 
 const EMPTY_LOCAL_DATA = {
   events: [] as ChoirEvent[],
@@ -328,21 +327,6 @@ export function SettingsPanel() {
                 <SelectInput id="settings-time-format" value={settings.timeFormat} onChange={(change) => updateSettings({ timeFormat: change.target.value as "24h" | "12h" })}>
                   <option value="24h">24 hour</option>
                   <option value="12h">12 hour</option>
-                </SelectInput>
-              </Field>
-              <Field label="Week starts on" htmlFor="settings-week-start">
-                <SelectInput id="settings-week-start" value={settings.weekStart} onChange={(change) => updateSettings({ weekStart: Number(change.target.value) as 0 | 1 })}>
-                  <option value={1}>Monday</option>
-                  <option value={0}>Sunday</option>
-                </SelectInput>
-              </Field>
-              <Field
-                label="Timezone"
-                htmlFor="settings-timezone"
-                hint="Date displays currently use Africa/Nairobi."
-              >
-                <SelectInput id="settings-timezone" value={settings.timezone} onChange={(change) => updateSettings({ timezone: change.target.value as typeof settings.timezone })}>
-                  {TIMEZONES.map((zone) => <option key={zone} value={zone}>{zone}</option>)}
                 </SelectInput>
               </Field>
             </div>
