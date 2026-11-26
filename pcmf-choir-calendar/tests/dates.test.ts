@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  EMPTY_RECURRENCE, addDaysToKey, expandOccurrences, formatTime, fromDateKey,
+  EMPTY_RECURRENCE, addDaysToKey, allEventsRange, expandOccurrences, formatTime, fromDateKey,
   isValidDateKey, monthGrid, occurrenceConflicts, quarterMonths, startOfWeek,
   toDateKey, yearDates,
 } from "@/lib/dates";
@@ -69,6 +69,11 @@ describe("date keys", () => {
     expect(quarterMonths(1)).toEqual([0, 1, 2]);
     expect(quarterMonths(4)).toEqual([9, 10, 11]);
     expect(yearDates(2027)).toHaveLength(365);
+  });
+
+  it("includes past events in the all-years register range", () => {
+    const past = event({ startDate: "2025-03-10", endDate: "2025-03-10" });
+    expect(allEventsRange([past], "2027-01-01")[0]).toBe("2025-03-10");
   });
 
   it("formats times in both clocks", () => {
