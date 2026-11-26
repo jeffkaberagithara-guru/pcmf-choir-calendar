@@ -9,16 +9,17 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { Field, SelectInput } from "@/components/ui/field";
 import { exportEventsCsv, exportEventsIcs } from "@/lib/export";
+import { categoryAccent, categoryName, STATUS_TONES } from "@/lib/calendar-style";
 import {
   addYearsToKey, eventHorizonEnd, expandOccurrences, formatDisplayDate, formatTime,
   INITIAL_YEAR, MAX_YEAR, MIN_YEAR, MONTH_NAMES, occurrenceConflicts, quarterMonths, todayKey,
 } from "@/lib/dates";
-import { STATUS_CLASSES, STATUS_LABELS } from "@/lib/permissions";
+import { STATUS_LABELS } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 import { visibleEvents } from "@/lib/visibility";
 
 export function QuarterlyPlanner() {
-  const { permissions, settings, openQuickAdd, toast, initialized } = useApp();
+  const { permissions, settings, openQuickAdd, toast, initialized, resolvedTheme } = useApp();
   const allEvents = useEvents();
   const events = useMemo(
     () => visibleEvents(allEvents, permissions.canViewPrivate),
@@ -133,18 +134,18 @@ export function QuarterlyPlanner() {
       </div>
 
       <div className="mb-6 grid gap-3 sm:grid-cols-3">
-        <div className="panel p-4"><p className="eyebrow">Activities</p><p className="editorial-title mt-2 text-3xl text-ink">{quarterOccurrences.length}</p></div>
-        <div className="panel p-4"><p className="eyebrow">Confirmed</p><p className="editorial-title mt-2 text-3xl text-ink">{confirmed}</p></div>
-        <div className="panel p-4">
-          <p className="eyebrow">Scheduling clashes</p>
-          <p className={cn("editorial-title mt-2 flex items-center gap-2 text-3xl", conflictCount > 0 ? "text-danger" : "text-ink")}>
+        <div className="panel bg-surface p-5"><p className="eyebrow text-caution-text">Activities</p><p className="editorial-title mt-2 text-3xl text-ink">{quarterOccurrences.length}</p></div>
+        <div className="panel bg-surface p-5"><p className="eyebrow text-caution-text">Confirmed</p><p className="editorial-title mt-2 text-3xl text-ink">{confirmed}</p></div>
+        <div className="panel bg-surface p-5">
+          <p className="eyebrow text-caution-text">Scheduling clashes</p>
+          <p className={cn("editorial-title mt-2 flex items-center gap-2 text-3xl", conflictCount > 0 ? "text-critical" : "text-ink")}>
             {conflictCount > 0 ? <TriangleAlert size={20} aria-hidden="true" /> : null}{conflictCount}
           </p>
         </div>
       </div>
 
       {quarterOccurrences.length === 0 ? (
-        <div className="panel">
+        <div className="panel bg-surface">
           <EmptyState
             title="Nothing planned this quarter"
             description="Use the annual calendar to add activities, then return here to see the wider picture."
@@ -160,8 +161,8 @@ export function QuarterlyPlanner() {
           {months.map((month) => {
             const items = quarterOccurrences.filter((occurrence) => Number(occurrence.date.slice(5, 7)) === month + 1);
             return (
-              <section key={month} className="panel flex flex-col overflow-hidden">
-                <div className="flex items-center justify-between gap-3 border-b border-line bg-surface-2/40 px-5 py-4">
+              <section key={month} className="panel flex flex-col overflow-hidden bg-surface">
+                <div className="flex items-center justify-between gap-3 border-b border-line bg-surface-subtle px-5 py-4">
                   <h2 className="editorial-title text-xl text-ink">{MONTH_NAMES[month]} {year}</h2>
                   <span className="text-xs text-faint">{items.length}</span>
                 </div>
@@ -171,13 +172,17 @@ export function QuarterlyPlanner() {
                   ) : (
                     <ul className="space-y-2">
                       {items.map((occurrence) => (
-                        <li key={occurrence.occurrenceId} className="print-break rounded-lg border border-line p-3">
+                        <li key={occurrence.occurrenceId} className="print-break rounded-xl border border-line p-3 transition-colors hover:bg-surface-subtle/60">
                           <div className="flex items-start justify-between gap-2">
-                            <Link href={`/events/${occurrence.event.id}?date=${occurrence.date}`} className="min-w-0 flex-1 text-sm font-semibold text-ink hover:underline">
+                            <Link href={`/events/${occurrence.event.id}?date=${occurrence.date}`} className="min-w-0 flex-1 text-sm font-semibold text-ink hover:text-accent-text">
                               <span className="block truncate">{occurrence.event.title}</span>
                             </Link>
-                            <span className={cn("chip shrink-0", STATUS_CLASSES[occurrence.event.status])}>{STATUS_LABELS[occurrence.event.status]}</span>
+                            <span className={cn("chip shrink-0", STATUS_TONES[occurrence.event.status])}>{STATUS_LABELS[occurrence.event.status]}</span>
                           </div>
+                          <p className="mt-1 flex items-center gap-1.5 text-xs text-muted">
+                            <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: categoryAccent(occurrence.event.categoryId, categories, resolvedTheme) }} aria-hidden="true" />
+                            {categoryName(occurrence.event.categoryId, categories)}
+                          </p>
                           <p className="mt-1 text-xs text-muted">
                             {formatDisplayDate(occurrence.date, "EEE dd MMM")}
                             {occurrence.event.allDay ? " · All day" : ` · ${formatTime(occurrence.event.startTime, settings.timeFormat)}`}
