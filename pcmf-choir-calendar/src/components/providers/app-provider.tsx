@@ -303,7 +303,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       meta.name = "theme-color";
       document.head.appendChild(meta);
     }
-    meta.content = resolvedTheme === "dark" ? "#0D1713" : "#173B32";
+    meta.content = resolvedTheme === "dark" ? "#151820" : "#2B2233";
   }, [resolvedTheme]);
 
   useEffect(() => {
