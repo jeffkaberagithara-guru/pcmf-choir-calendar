@@ -43,35 +43,33 @@ export default function WelcomePage() {
   };
 
   return (
-    <main className="grid min-h-dvh bg-bg lg:grid-cols-[1.05fr_0.95fr]">
-      <section className="relative flex flex-col justify-between overflow-hidden bg-brand px-6 py-10 text-bg sm:px-12 lg:px-16 lg:py-14">
-        <div className="pointer-events-none absolute -right-28 -top-28 h-96 w-96 rounded-full border border-bg/10" aria-hidden="true" />
-        <div className="pointer-events-none absolute -bottom-40 -left-20 h-[28rem] w-[28rem] rounded-full border border-bg/10" aria-hidden="true" />
+    <main className="grid min-h-dvh bg-canvas lg:grid-cols-[1.05fr_0.95fr]">
+      <section className="relative flex flex-col justify-between overflow-hidden bg-surface-inverse px-6 py-10 text-on-inverse sm:px-12 lg:px-16 lg:py-14">
+        <div className="pointer-events-none absolute -right-28 -top-28 h-96 w-96 rounded-full border border-on-inverse/10" aria-hidden="true" />
+        <div className="pointer-events-none absolute -bottom-40 -left-20 h-[28rem] w-[28rem] rounded-full border border-on-inverse/10" aria-hidden="true" />
         <div className="relative flex items-center gap-3">
-          <span className="flex h-11 w-11 items-center justify-center rounded-[10px] border border-bg/20 bg-bg p-1.5 shadow-panel">
-            <BrandLogo size={44} className="h-full w-full" priority />
-          </span>
+          <BrandLogo size={48} className="h-12 w-12" priority onDark />
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.16em]">PCMF Choir</p>
-            <p className="text-[10px] uppercase tracking-[0.18em] text-bg/60">Calendar &amp; Events</p>
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-on-inverse">PCMF Choir</p>
+            <p className="text-[10px] uppercase tracking-[0.18em] text-on-inverse/60">Calendar &amp; Events</p>
           </div>
         </div>
         <div className="relative my-16 max-w-xl">
-          <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#E3C99E]">PCEA Kariobangi South</p>
+          <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-on-inverse/70">PCEA Kariobangi South</p>
           <h1 className="editorial-title mt-6 text-[42px] leading-[1.06] sm:text-[58px] lg:text-[64px]">
             A Year of Worship.<br />Fellowship. Service.
           </h1>
-          <p className="mt-7 max-w-md text-base leading-relaxed text-bg/75">
+          <p className="mt-7 max-w-md text-base leading-relaxed text-on-inverse/75">
             One calm, dependable place for the choir&apos;s annual programme — beautifully organised, available offline, and simple for everyone to use.
           </p>
         </div>
-        <div className="relative flex items-center gap-3 text-xs text-bg/60">
+        <div className="relative flex items-center gap-3 text-xs text-on-inverse/60">
           <Music2 size={15} aria-hidden="true" />
-          <span>Quiet Luxury Editorial · 2027 programme starts blank</span>
+          <span>PCEA Kariobangi South · PCMF Choir</span>
         </div>
       </section>
 
-      <section className="flex items-center justify-center px-6 py-12 sm:px-12">
+      <section className="flex items-center justify-center bg-canvas px-6 py-12 sm:px-12">
         <div className="w-full max-w-md">
           <p className="eyebrow">Get started</p>
           <h2 className="editorial-title mt-3 text-3xl text-ink">Choose how to continue</h2>
@@ -85,9 +83,9 @@ export default function WelcomePage() {
                 key={role}
                 type="button"
                 onClick={() => choose(role)}
-                className="group flex w-full items-start gap-4 rounded-xl border border-line bg-surface p-5 text-left shadow-panel transition-colors hover:border-brand/40"
+                className="group flex w-full items-start gap-4 rounded-xl border border-line bg-surface p-5 text-left shadow-panel transition-colors hover:border-line-strong hover:bg-surface-muted"
               >
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-surface-2 text-brand-text">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent-text">
                   <Icon size={19} aria-hidden="true" />
                 </span>
                 <span className="flex-1">
@@ -101,7 +99,7 @@ export default function WelcomePage() {
             ))}
           </div>
 
-          <div className="mt-8 rounded-xl border border-line bg-surface-2/60 p-4">
+          <div className="mt-8 rounded-xl border border-line bg-note p-4">
             <p className="flex items-center gap-2 text-xs font-semibold text-ink"><LockKeyhole size={14} aria-hidden="true" /> About this device session</p>
             <p className="mt-2 text-xs leading-relaxed text-muted">
               These options create a local demo role and permission snapshot only — they do not authenticate a new user. Shared accounts and synchronisation require Supabase to be configured.
