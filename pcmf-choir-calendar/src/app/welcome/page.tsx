@@ -18,7 +18,7 @@ const ROLE_CARDS: { role: Role; icon: LucideIcon; description: string }[] = [
   {
     role: "event_coordinator",
     icon: ListTodo,
-    description: "Create events and follow-ups, and view private event details on this device.",
+    description: "Manage follow-ups and view private event details on this device.",
   },
   {
     role: "calendar_admin",
