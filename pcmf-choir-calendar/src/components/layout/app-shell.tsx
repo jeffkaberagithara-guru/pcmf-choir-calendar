@@ -26,20 +26,20 @@ const NAV = [
 function pageTitle(pathname: string): string {
   if (pathname.startsWith("/calendar/week")) return "Weekly Timetable";
   if (pathname.startsWith("/calendar/day")) return "Daily Timeline";
+  if (pathname.startsWith("/calendar/year")) return "Annual Calendar";
+  if (pathname.startsWith("/calendar/agenda")) return "Agenda";
   if (pathname.startsWith("/events/")) return "Event Details";
   const found = NAV.find((item) => pathname === item.href || pathname.startsWith(`${item.href}/`));
   return found?.label ?? "Calendar";
 }
 
-function Brand() {
+function Brand({ decorative = false, onDark = false }: { decorative?: boolean; onDark?: boolean }) {
   return (
-    <Link href="/calendar" className="group flex items-center gap-3 rounded-lg focus-visible:outline-offset-4" aria-label="PCMF Choir home">
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] border border-brand/25 bg-brand p-1 group-hover:bg-brand-hover dark:border-brand/40">
-        <BrandLogo size={40} className="h-full w-full" priority />
-      </span>
+    <Link href="/calendar" className="group flex min-h-11 items-center gap-3 rounded-lg focus-visible:outline-offset-4">
+      <BrandLogo size={44} className="h-11 w-11 shrink-0" priority decorative={decorative} onDark={onDark} />
       <span className="hidden min-w-0 sm:block">
         <span className="block text-[13px] font-bold uppercase leading-tight tracking-[0.13em] text-ink">PCMF Choir</span>
-        <span className="block truncate text-[10px] font-medium uppercase tracking-[0.14em] text-faint">Calendar & Events</span>
+        <span className="block truncate text-[10px] font-medium uppercase tracking-[0.14em] text-faint">Calendar &amp; Events</span>
       </span>
     </Link>
   );
@@ -60,15 +60,15 @@ function SyncIndicator({ compact = false, align = "right" }: { compact?: boolean
             ? `${sync.pendingCount} pending`
             : "Synced";
   const tone = !online || sync.status === "error" || sync.conflictCount > 0
-    ? "text-danger"
+    ? "text-critical"
     : sync.pendingCount > 0 || sync.status === "local-only"
-      ? "text-gold-text"
-      : "text-success";
+      ? "text-caution-text"
+      : "text-positive";
   const dotTone = !online || sync.status === "error" || sync.conflictCount > 0
-    ? "bg-danger"
+    ? "bg-critical"
     : sync.pendingCount > 0 || sync.status === "local-only"
-      ? "bg-gold"
-      : "bg-success";
+      ? "bg-caution"
+      : "bg-positive";
 
   return (
     <div className="relative">
@@ -161,7 +161,7 @@ function ThemeControl() {
                   key={option.value}
                   type="button"
                   onClick={() => { updateSettings({ themeMode: option.value }); setOpen(false); }}
-                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-ink hover:bg-surface-2"
+                  className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-sm text-ink hover:bg-surface-muted"
                   aria-current={settings.themeMode === option.value}
                 >
                   <OptionIcon size={15} aria-hidden="true" />
@@ -219,7 +219,7 @@ function ProfileMenu({ compact = false }: { compact?: boolean }) {
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { initialized, authLoading, session, permissions, openQuickAdd } = useApp();
+  const { initialized, authLoading, session, permissions, openQuickAdd, resolvedTheme } = useApp();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const drawerTriggerRef = useRef<HTMLButtonElement | null>(null);
   const drawerPanelRef = useRef<HTMLDivElement | null>(null);
@@ -280,9 +280,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   if (!initialized || !session) {
     return (
-      <div className="flex min-h-dvh items-center justify-center bg-bg">
+      <div className="flex min-h-dvh items-center justify-center bg-canvas">
         <div className="text-center">
-          <div className="mx-auto mb-4 h-9 w-9 animate-spin rounded-full border-2 border-line border-t-brand" aria-hidden="true" />
+          <div className="mx-auto mb-4 h-9 w-9 animate-spin rounded-full border-2 border-line border-t-accent" aria-hidden="true" />
           <p className="text-sm text-muted">Preparing your calendar…</p>
         </div>
       </div>
@@ -292,13 +292,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const title = pageTitle(pathname);
 
   return (
-    <div className="min-h-dvh bg-bg">
-      <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[80] focus:rounded-lg focus:bg-brand focus:px-4 focus:py-2 focus:text-bg">
+    <div className="min-h-dvh bg-canvas">
+      <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[80] focus:min-h-11 focus:rounded-lg focus:bg-accent focus:px-4 focus:py-2 focus:text-on-accent">
         Skip to main content
       </a>
 
       <aside data-no-print className="fixed inset-y-0 left-0 z-30 hidden w-[248px] flex-col border-r border-line bg-surface px-4 py-6 lg:flex">
-        <div className="px-2"><Brand /></div>
+        <div className="px-2"><Brand onDark={resolvedTheme === "dark"} /></div>
         <p className="eyebrow mt-10 px-3">Workspace</p>
         <nav className="mt-3 space-y-1" aria-label="Main navigation">
           {NAV.map((item) => {
@@ -311,7 +311,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   "flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors",
-                  active ? "bg-brand-soft text-brand-text" : "text-muted hover:bg-surface-2 hover:text-ink",
+                  active ? "bg-accent-soft text-accent-text" : "text-muted hover:bg-surface-muted hover:text-ink",
                 )}
               >
                 <Icon size={18} aria-hidden="true" />
@@ -320,17 +320,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             );
           })}
         </nav>
-        <div className="mt-auto rounded-xl border border-line bg-surface-2/60 p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-gold-text">A year of worship</p>
+        <div className="mt-auto rounded-xl border border-line bg-surface-muted/60 p-4">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-caution-text">A year of worship</p>
           <p className="editorial-title mt-2 text-base leading-snug text-ink">Fellowship.<br />Service.</p>
           <p className="mt-2 text-[11px] leading-relaxed text-faint">PCEA Kariobangi South PCMF Choir</p>
         </div>
       </aside>
 
       <div className="lg:pl-[248px]">
-        <header data-no-print className="sticky top-0 z-20 border-b border-line bg-bg/95 backdrop-blur-md">
+        <header data-no-print className="sticky top-0 z-20 border-b border-line bg-canvas/95 backdrop-blur-md">
           <div className="mx-auto flex h-[68px] max-w-[1600px] items-center gap-2 px-3 sm:gap-3 sm:px-6 lg:px-9">
-            <div className="lg:hidden"><Brand /></div>
+            <div className="lg:hidden"><Brand onDark={resolvedTheme === "dark"} /></div>
             <div className="hidden min-w-0 flex-1 lg:block">
               <p className="editorial-title truncate text-xl text-ink">{title}</p>
               <p className="text-[11px] font-medium text-faint">{formatInNairobi("EEEE, d MMMM yyyy")} · Africa/Nairobi</p>
@@ -376,7 +376,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               href={item.href}
               aria-current={active ? "page" : undefined}
               data-nav-active={active ? "true" : undefined}
-              className={cn("relative flex min-h-[58px] flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-semibold", active ? "text-brand-text" : "text-faint")}
+              className={cn("relative flex min-h-[58px] flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-semibold", active ? "text-accent-text" : "text-faint")}
             >
               <Icon size={19} aria-hidden="true" /><span>{item.label === "Quarterly Planner" ? "Planner" : item.label === "Follow-ups" ? "Tasks" : item.label}</span>
             </Link>
@@ -395,7 +395,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {drawerOpen ? (
         <div data-no-print className="fixed inset-0 z-50 lg:hidden">
-          <div aria-hidden="true" tabIndex={-1} className="absolute inset-0 bg-[#0b1713]/50" onClick={() => closeDrawer()} />
+          <div aria-hidden="true" tabIndex={-1} className="absolute inset-0 bg-overlay/50" onClick={() => closeDrawer()} />
           <div
             ref={drawerPanelRef}
             role="dialog"
@@ -404,7 +404,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             className="absolute inset-y-0 right-0 flex w-[min(20rem,calc(100vw-1rem))] flex-col overflow-y-auto bg-surface p-5 shadow-modal"
           >
             <div className="flex items-center justify-between gap-2">
-              <Brand />
+              <Brand decorative />
               <button ref={drawerCloseRef} type="button" className="btn-icon" onClick={() => closeDrawer()} aria-label="Close navigation menu"><X size={19} aria-hidden="true" /></button>
             </div>
             <nav className="mt-8 space-y-1" aria-label="Mobile drawer navigation">
@@ -419,7 +419,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     onClick={() => closeDrawer(false)}
                     className={cn(
                       "flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium",
-                      active ? "bg-brand-soft text-brand-text" : "text-ink hover:bg-surface-2",
+                      active ? "bg-accent-soft text-accent-text" : "text-ink hover:bg-surface-muted",
                     )}
                   >
                     <Icon size={18} aria-hidden="true" /> {item.label}
