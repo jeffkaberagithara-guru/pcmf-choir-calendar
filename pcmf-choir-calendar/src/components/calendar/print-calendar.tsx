@@ -9,6 +9,7 @@ import {
   lastDayOfMonthKey, MONTH_NAMES, monthGrid, quarterMonths, quarterForMonth, startOfWeek,
   toDateKey, todayKey, WEEKDAY_LABELS,
 } from "@/lib/dates";
+import { canonicalOccurrences } from "@/lib/export";
 import { STATUS_LABELS } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 import type { EventOccurrence } from "@/types";
@@ -43,6 +44,7 @@ export function PrintCalendar({ mode, year, month = 0, date }: Props) {
     ? expandOccurrences(visibleEvents(events, permissions.canViewPrivate), range[0], range[1], { includeMultiDayDates: true })
     : [];
 
+  const agendaOccurrences = canonicalOccurrences(occurrences);
   const byDate = new Map<string, EventOccurrence[]>();
   for (const occurrence of occurrences) {
     const list = byDate.get(occurrence.date) ?? [];
@@ -119,7 +121,7 @@ export function PrintCalendar({ mode, year, month = 0, date }: Props) {
           <section className="print-break">
             <p className="eyebrow">{resolvedMode === "day" ? "Order of the day" : "Weekly agenda"}</p>
             <div className="mt-3">
-              <AgendaList occurrences={occurrences} timeFormat={settings.timeFormat} dateFormat={settings.dateFormat} showDate={resolvedMode === "week"} />
+              <AgendaList occurrences={agendaOccurrences} timeFormat={settings.timeFormat} dateFormat={settings.dateFormat} showDate={resolvedMode === "week"} />
             </div>
           </section>
         ) : null}
