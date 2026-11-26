@@ -24,25 +24,25 @@ export const TASK_STATUS_LABELS: Record<TaskStatus, string> = {
 };
 
 export const STATUS_CLASSES: Record<EventStatus, string> = {
-  draft: "bg-surface-3 text-muted",
-  proposed: "bg-gold-soft text-gold-text",
-  confirmed: "bg-brand-soft text-brand-text",
-  postponed: "bg-gold-soft text-gold-text",
-  cancelled: "bg-danger-soft text-danger",
-  completed: "bg-success-soft text-success",
+  draft: "bg-surface-subtle text-muted",
+  proposed: "bg-caution-soft text-caution-text",
+  confirmed: "bg-accent-soft text-accent-text",
+  postponed: "bg-caution-soft text-caution-text",
+  cancelled: "bg-critical-soft text-critical",
+  completed: "bg-positive-soft text-positive",
 };
 
 export const TASK_STATUS_CLASSES: Record<TaskStatus, string> = {
-  pending: "bg-surface-3 text-muted",
-  in_progress: "bg-gold-soft text-gold-text",
-  completed: "bg-success-soft text-success",
-  cancelled: "bg-danger-soft text-danger",
+  pending: "bg-surface-subtle text-muted",
+  in_progress: "bg-caution-soft text-caution-text",
+  completed: "bg-positive-soft text-positive",
+  cancelled: "bg-critical-soft text-critical",
 };
 
 export const PRIORITY_CLASSES: Record<Priority, string> = {
-  low: "bg-surface-3 text-muted",
-  medium: "bg-brand-soft text-brand-text",
-  high: "bg-danger-soft text-danger",
+  low: "bg-surface-subtle text-muted",
+  medium: "bg-accent-soft text-accent-text",
+  high: "bg-critical-soft text-critical",
 };
 
 export const ROLE_LABELS: Record<Role, string> = {
