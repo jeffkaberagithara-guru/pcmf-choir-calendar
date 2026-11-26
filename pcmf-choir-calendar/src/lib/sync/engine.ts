@@ -83,6 +83,20 @@ export function canSyncPrivateDetails(role?: string): boolean {
   }
 }
 
+export function shouldUseSharedSync(session: { mode?: string } | null): boolean {
+  return session?.mode === "supabase";
+}
+
+function storedSyncSession(): { mode?: string } | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem("pcmf-session");
+    return raw ? (JSON.parse(raw) as { mode?: string }) : null;
+  } catch {
+    return null;
+  }
+}
+
 function toRemote(entity: SyncEntity, record: LocalRecord): Record<string, unknown> {
   const base = record as unknown as Record<string, unknown>;
   const common = {
@@ -221,6 +235,10 @@ function tableFor(entity: SyncEntity): string {
   }
 }
 
+function selectTableFor(entity: SyncEntity): string {
+  return entity === "events" ? "events_readable" : tableFor(entity);
+}
+
 function localTable(entity: SyncEntity) {
   switch (entity) {
     case "events": return db.events;
@@ -274,6 +292,15 @@ async function runSync(): Promise<SyncStateSnapshot> {
     await writeSyncState({ inProgress: false, status: "idle", lastSyncAt: null });
   }
   await writeSyncState({ inProgress: true, status: "syncing", lastSyncAt: new Date().toISOString(), lastError: null });
+
+  if (!shouldUseSharedSync(storedSyncSession())) {
+    return writeSyncState({
+      inProgress: false,
+      status: "local-only",
+      lastError: "Local device session. Changes stay on this device until you sign in to the shared calendar.",
+    });
+  }
+
   const supabase = getSupabase();
 
   if (!isSupabaseConfigured || !supabase) {
@@ -367,7 +394,7 @@ async function runSync(): Promise<SyncStateSnapshot> {
     for (const entity of ["events", "categories", "followups", "responsibilities"] as SyncEntity[]) {
       try {
         const { data, error } = await supabase
-          .from(tableFor(entity))
+          .from(selectTableFor(entity))
           .select("*")
           .gt("updated_at", since);
         if (error) throw error;
