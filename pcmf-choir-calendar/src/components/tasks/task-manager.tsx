@@ -54,9 +54,12 @@ export function TaskManager({ entity, eventFilter }: Props) {
     () => visibleEvents(allEvents, permissions.canViewPrivate),
     [allEvents, permissions.canViewPrivate],
   );
-  const visibleEventIds = new Set(events.map((event) => event.id));
-  const tasks = (isFollowUp ? followUps : responsibilities)
-    .filter((task) => !task.eventId || visibleEventIds.has(task.eventId));
+  const visibleEventIds = useMemo(() => new Set(events.map((event) => event.id)), [events]);
+  const tasks = useMemo(
+    () => (isFollowUp ? followUps : responsibilities)
+      .filter((task) => !task.eventId || visibleEventIds.has(task.eventId)),
+    [isFollowUp, followUps, responsibilities, visibleEventIds],
+  );
   const canManage = isFollowUp ? permissions.canManageFollowUps : permissions.canManageResponsibilities;
 
   const [query, setQuery] = useState("");
