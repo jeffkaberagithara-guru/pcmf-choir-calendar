@@ -2,7 +2,9 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { CalendarClock, ChevronDown, ListFilter, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import {
+  CalendarClock, ChevronDown, LayoutGrid, List, ListFilter, Pencil, Plus, Search, Trash2,
+} from "lucide-react";
 import { useApp } from "@/components/providers/app-provider";
 import { useEvents, useFollowUps, useResponsibilities } from "@/hooks/use-choir-data";
 import { Dialog, focusFirstInvalid } from "@/components/ui/dialog";
@@ -67,6 +69,7 @@ export function TaskManager({ entity, eventFilter }: Props) {
   const [priority, setPriority] = useState<Priority | "all">("all");
   const [eventId, setEventId] = useState(eventFilter ?? "all");
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [view, setView] = useState<"board" | "list">("board");
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<FormState>(emptyForm);
@@ -210,6 +213,67 @@ export function TaskManager({ entity, eventFilter }: Props) {
   const label = isFollowUp ? "Follow-ups" : "Responsibilities";
   const singular = isFollowUp ? "follow-up" : "responsibility";
 
+  const taskMeta = (task: (typeof tasks)[number]) => {
+    const owner = "assignee" in task ? task.assignee : task.person;
+    const related = events.find((event) => event.id === task.eventId);
+    const relatedHref = related ? `/events/${related.id}${related.startDate ? `?date=${related.startDate}` : ""}` : null;
+    return { owner, related, relatedHref };
+  };
+
+  const statusSelect = (task: (typeof tasks)[number]) => (
+    <SelectInput
+      aria-label={`Status for ${task.title}`}
+      className="h-11 min-h-11 w-auto min-w-36 py-1 text-xs"
+      value={task.status}
+      onChange={(change) => void changeStatus(task.id, change.target.value as TaskStatus)}
+    >
+      {TASK_STATUSES.map((value) => <option key={value} value={value}>{TASK_STATUS_LABELS[value]}</option>)}
+    </SelectInput>
+  );
+
+  const actionButtons = (task: (typeof tasks)[number]) => (
+    <>
+      <button type="button" className="btn-icon" aria-label={`Edit ${task.title}`} onClick={() => openEdit(task)}><Pencil size={16} aria-hidden="true" /></button>
+      <button type="button" className="btn-icon" aria-label={`Delete ${task.title}`} onClick={() => setDeleting({ id: task.id, title: task.title })}><Trash2 size={16} aria-hidden="true" /></button>
+    </>
+  );
+
+  const renderTaskMeta = (task: (typeof tasks)[number]) => {
+    const { owner, related, relatedHref } = taskMeta(task);
+    return (
+      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+        <span>{isFollowUp ? "Assignee" : "Person"}: <span className="font-semibold text-ink">{owner || "Unassigned"}</span></span>
+        <span>Due: <span className="font-semibold text-ink">{task.dueDate ? formatDisplayDate(task.dueDate, settings.dateFormat) : "No date"}</span></span>
+        {relatedHref ? (
+          <Link href={relatedHref} className="font-semibold text-accent-text hover:underline">{related?.title}</Link>
+        ) : null}
+      </div>
+    );
+  };
+
+  const renderCard = (task: (typeof tasks)[number]) => (
+    <article className="rounded-xl border border-line bg-surface p-4 shadow-panel">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <h3 className="min-w-0 flex-1 text-sm font-semibold text-ink">{task.title}</h3>
+        <span className={cn("chip", TASK_STATUS_CLASSES[task.status])}>{TASK_STATUS_LABELS[task.status]}</span>
+      </div>
+      <div className="mt-2">
+        <span className={cn("chip", PRIORITY_CLASSES[task.priority])}>{task.priority}</span>
+      </div>
+      {"description" in task && task.description ? (
+        <p className="mt-2 text-xs leading-relaxed text-muted">{task.description}</p>
+      ) : null}
+      {renderTaskMeta(task)}
+      {task.notes ? <p className="mt-3 whitespace-pre-wrap rounded-lg border border-line bg-note p-2.5 text-xs text-muted">{task.notes}</p> : null}
+      {canManage ? (
+        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-3">
+          {statusSelect(task)}
+          {actionButtons(task)}
+        </div>
+      ) : null}
+    </article>
+  );
+
   return (
     <>
       <PageHeader
@@ -233,13 +297,13 @@ export function TaskManager({ entity, eventFilter }: Props) {
           onClick={() => setFiltersOpen((value) => !value)}
         >
           <ListFilter size={16} aria-hidden="true" /> Filters
-          {activeFilterCount > 0 ? <span className="chip bg-gold-soft text-gold-text">{activeFilterCount}</span> : null}
+          {activeFilterCount > 0 ? <span className="chip bg-accent-soft text-accent-text">{activeFilterCount}</span> : null}
           <ChevronDown size={16} aria-hidden="true" className={filtersOpen ? "rotate-180 transition-transform" : "transition-transform"} />
         </button>
         <p className="text-xs text-faint">{filtered.length} of {tasks.length}</p>
       </div>
 
-      <div id="task-filters" className={cn("panel mb-6 grid gap-4 p-4 sm:grid-cols-2 lg:grid-cols-4", filtersOpen ? "grid" : "hidden sm:grid")}>
+      <div id="task-filters" className={cn("panel mb-4 grid gap-4 p-4 sm:grid-cols-2 lg:grid-cols-4", filtersOpen ? "grid" : "hidden sm:grid")}>
         <Field label="Search" htmlFor="task-search">
           <div className="relative">
             <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-3.5 text-faint" />
@@ -264,6 +328,37 @@ export function TaskManager({ entity, eventFilter }: Props) {
             {events.map((event) => <option key={event.id} value={event.id}>{event.title}</option>)}
           </SelectInput>
         </Field>
+        {activeFilterCount > 0 ? (
+          <button type="button" className="btn btn-ghost btn-sm justify-self-start lg:col-span-4" onClick={clearFilters}>Clear filters</button>
+        ) : null}
+      </div>
+
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Task layout">
+          <button
+            type="button"
+            aria-pressed={view === "board"}
+            onClick={() => setView("board")}
+            className={cn(
+              "btn btn-sm min-h-11",
+              view === "board" ? "bg-accent text-on-accent hover:bg-accent-hover" : "btn-secondary",
+            )}
+          >
+            <LayoutGrid size={15} aria-hidden="true" /> Board
+          </button>
+          <button
+            type="button"
+            aria-pressed={view === "list"}
+            onClick={() => setView("list")}
+            className={cn(
+              "btn btn-sm min-h-11",
+              view === "list" ? "bg-accent text-on-accent hover:bg-accent-hover" : "btn-secondary",
+            )}
+          >
+            <List size={15} aria-hidden="true" /> List
+          </button>
+        </div>
+        <p className="text-xs text-muted">{filtered.length} of {tasks.length} shown</p>
       </div>
 
       {filtered.length === 0 ? (
@@ -283,49 +378,49 @@ export function TaskManager({ entity, eventFilter }: Props) {
               ) : undefined)}
           />
         </div>
-      ) : (
-        <ul className="space-y-3">
-          {filtered.map((task) => {
-            const owner = "assignee" in task ? task.assignee : task.person;
-            const related = events.find((event) => event.id === task.eventId);
-            const relatedHref = related ? `/events/${related.id}${related.startDate ? `?date=${related.startDate}` : ""}` : null;
+      ) : view === "board" ? (
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+          {TASK_STATUSES.map((columnStatus) => {
+            const column = filtered.filter((task) => task.status === columnStatus);
             return (
-              <li key={task.id} className="panel print-break flex flex-wrap items-start gap-4 p-4 sm:p-5">
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-sm font-semibold text-ink">{task.title}</h2>
-                    <span className={cn("chip", TASK_STATUS_CLASSES[task.status])}>{TASK_STATUS_LABELS[task.status]}</span>
-                    <span className={cn("chip", PRIORITY_CLASSES[task.priority])}>{task.priority}</span>
-                  </div>
-                  {"description" in task && task.description ? (
-                    <p className="mt-2 text-xs leading-relaxed text-muted">{task.description}</p>
-                  ) : null}
-                  <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
-                    <span>{isFollowUp ? "Assignee" : "Person"}: <span className="font-semibold text-ink">{owner || "Unassigned"}</span></span>
-                    <span>Due: <span className="font-semibold text-ink">{task.dueDate ? formatDisplayDate(task.dueDate, settings.dateFormat) : "No date"}</span></span>
-                    {relatedHref ? (
-                      <Link href={relatedHref} className="font-semibold text-brand-text hover:underline">{related?.title}</Link>
-                    ) : null}
-                  </div>
-                  {task.notes ? <p className="mt-2 whitespace-pre-wrap text-xs text-faint">{task.notes}</p> : null}
+              <section key={columnStatus} aria-labelledby={`board-${columnStatus}`} className="rounded-2xl border border-line bg-surface-subtle p-3 sm:p-4">
+                <div className="mb-3 flex items-center justify-between gap-2">
+                  <h2 id={`board-${columnStatus}`} className="text-sm font-semibold text-ink">{TASK_STATUS_LABELS[columnStatus]}</h2>
+                  <span className="chip bg-surface text-muted">{column.length}</span>
                 </div>
-                {canManage ? (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <SelectInput
-                      aria-label={`Status for ${task.title}`}
-                      className="h-11 min-h-11 w-auto py-1 text-xs"
-                      value={task.status}
-                      onChange={(change) => void changeStatus(task.id, change.target.value as TaskStatus)}
-                    >
-                      {TASK_STATUSES.map((value) => <option key={value} value={value}>{TASK_STATUS_LABELS[value]}</option>)}
-                    </SelectInput>
-                    <button type="button" className="btn-icon" aria-label={`Edit ${task.title}`} onClick={() => openEdit(task)}><Pencil size={16} aria-hidden="true" /></button>
-                    <button type="button" className="btn-icon" aria-label={`Delete ${task.title}`} onClick={() => setDeleting({ id: task.id, title: task.title })}><Trash2 size={16} aria-hidden="true" /></button>
-                  </div>
-                ) : null}
-              </li>
+                {column.length === 0 ? (
+                  <p className="rounded-xl border border-dashed border-line bg-note p-4 text-xs text-muted">Nothing here yet.</p>
+                ) : (
+                  <div className="space-y-3">{column.map((task) => <div key={task.id}>{renderCard(task)}</div>)}</div>
+                )}
+              </section>
             );
           })}
+        </div>
+      ) : (
+        <ul className="space-y-3">
+          {filtered.map((task) => (
+            <li key={task.id} className="panel print-break flex flex-wrap items-start gap-4 p-4 sm:p-5">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-sm font-semibold text-ink">{task.title}</h2>
+                  <span className={cn("chip", TASK_STATUS_CLASSES[task.status])}>{TASK_STATUS_LABELS[task.status]}</span>
+                  <span className={cn("chip", PRIORITY_CLASSES[task.priority])}>{task.priority}</span>
+                </div>
+                {"description" in task && task.description ? (
+                  <p className="mt-2 text-xs leading-relaxed text-muted">{task.description}</p>
+                ) : null}
+                {renderTaskMeta(task)}
+                {task.notes ? <p className="mt-2 whitespace-pre-wrap rounded-lg border border-line bg-note p-2.5 text-xs text-muted">{task.notes}</p> : null}
+              </div>
+              {canManage ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  {statusSelect(task)}
+                  {actionButtons(task)}
+                </div>
+              ) : null}
+            </li>
+          ))}
         </ul>
       )}
 
@@ -342,44 +437,50 @@ export function TaskManager({ entity, eventFilter }: Props) {
           </>
         }
       >
-        <form id="task-form" className="space-y-4" onSubmit={(event) => { event.preventDefault(); void save(); }} noValidate>
-          <Field label="Task title" htmlFor="task-title" error={errors.title} required>
-            <TextInput id="task-title" value={form.title} onChange={(change) => set("title", change.target.value)} />
-          </Field>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label={isFollowUp ? "Assignee" : "Person"} htmlFor="task-person">
-              <TextInput id="task-person" value={form.person} onChange={(change) => set("person", change.target.value)} />
+        <form id="task-form" className="space-y-5" onSubmit={(event) => { event.preventDefault(); void save(); }} noValidate>
+          <div className="space-y-4">
+            <p className="eyebrow">The task</p>
+            <Field label="Task title" htmlFor="task-title" error={errors.title} required>
+              <TextInput id="task-title" value={form.title} onChange={(change) => set("title", change.target.value)} />
             </Field>
-            <Field label="Related event" htmlFor="task-event">
-              <SelectInput id="task-event" value={form.eventId} onChange={(change) => set("eventId", change.target.value)}>
-                <option value="">No related event</option>
-                {events.map((event) => <option key={event.id} value={event.id}>{event.title}</option>)}
-              </SelectInput>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label={isFollowUp ? "Assignee" : "Person"} htmlFor="task-person">
+                <TextInput id="task-person" value={form.person} onChange={(change) => set("person", change.target.value)} />
+              </Field>
+              <Field label="Related event" htmlFor="task-event">
+                <SelectInput id="task-event" value={form.eventId} onChange={(change) => set("eventId", change.target.value)}>
+                  <option value="">No related event</option>
+                  {events.map((event) => <option key={event.id} value={event.id}>{event.title}</option>)}
+                </SelectInput>
+              </Field>
+            </div>
+            {!isFollowUp ? (
+              <Field label="Description" htmlFor="task-description">
+                <TextArea id="task-description" rows={2} value={form.description} onChange={(change) => set("description", change.target.value)} />
+              </Field>
+            ) : null}
+          </div>
+          <div className="space-y-4 border-t border-line pt-5">
+            <p className="eyebrow">Schedule &amp; progress</p>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Field label="Due date" htmlFor="task-due">
+                <TextInput id="task-due" type="date" value={form.dueDate} onChange={(change) => set("dueDate", change.target.value)} />
+              </Field>
+              <Field label="Priority" htmlFor="task-priority">
+                <SelectInput id="task-priority" value={form.priority} onChange={(change) => set("priority", change.target.value as Priority)}>
+                  {PRIORITIES.map((value) => <option key={value} value={value}>{value}</option>)}
+                </SelectInput>
+              </Field>
+              <Field label="Status" htmlFor="task-form-status">
+                <SelectInput id="task-form-status" value={form.status} onChange={(change) => set("status", change.target.value as TaskStatus)}>
+                  {TASK_STATUSES.map((value) => <option key={value} value={value}>{TASK_STATUS_LABELS[value]}</option>)}
+                </SelectInput>
+              </Field>
+            </div>
+            <Field label="Notes" htmlFor="task-notes">
+              <TextArea id="task-notes" rows={3} value={form.notes} onChange={(change) => set("notes", change.target.value)} />
             </Field>
           </div>
-          {!isFollowUp ? (
-            <Field label="Description" htmlFor="task-description">
-              <TextArea id="task-description" rows={2} value={form.description} onChange={(change) => set("description", change.target.value)} />
-            </Field>
-          ) : null}
-          <div className="grid gap-4 sm:grid-cols-3">
-            <Field label="Due date" htmlFor="task-due">
-              <TextInput id="task-due" type="date" value={form.dueDate} onChange={(change) => set("dueDate", change.target.value)} />
-            </Field>
-            <Field label="Priority" htmlFor="task-priority">
-              <SelectInput id="task-priority" value={form.priority} onChange={(change) => set("priority", change.target.value as Priority)}>
-                {PRIORITIES.map((value) => <option key={value} value={value}>{value}</option>)}
-              </SelectInput>
-            </Field>
-            <Field label="Status" htmlFor="task-form-status">
-              <SelectInput id="task-form-status" value={form.status} onChange={(change) => set("status", change.target.value as TaskStatus)}>
-                {TASK_STATUSES.map((value) => <option key={value} value={value}>{TASK_STATUS_LABELS[value]}</option>)}
-              </SelectInput>
-            </Field>
-          </div>
-          <Field label="Notes" htmlFor="task-notes">
-            <TextArea id="task-notes" rows={3} value={form.notes} onChange={(change) => set("notes", change.target.value)} />
-          </Field>
         </form>
       </Dialog>
 
