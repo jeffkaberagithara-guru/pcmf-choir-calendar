@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -17,6 +17,7 @@ import { resolveConflict, syncNow } from "@/lib/sync/engine";
 import { getSupabase } from "@/lib/supabase/client";
 import { INITIAL_YEAR } from "@/lib/dates";
 import { ROLE_LABELS } from "@/lib/permissions";
+import { cn } from "@/lib/utils";
 import type {
   AuditEntry, ChoirEvent, EventCategory, FollowUpTask, Responsibility,
   Role, SyncConflict,
@@ -103,6 +104,18 @@ function friendlyAction(action: string): string {
   return ACTION_LABELS[action] ?? action.replace(/-/g, " ").replace(/^\w/, (letter) => letter.toUpperCase());
 }
 
+function SectionHeading({ title, description, aside }: { title: string; description: string; aside?: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="min-w-0">
+        <h2 className="editorial-title text-xl text-ink">{title}</h2>
+        <p className="mt-1 text-xs leading-relaxed text-muted">{description}</p>
+      </div>
+      {aside}
+    </div>
+  );
+}
+
 function AccountRow({
   profile,
   onOptimistic,
@@ -150,11 +163,11 @@ function AccountRow({
   };
 
   return (
-    <li className="grid gap-3 border-b border-line px-5 py-3 last:border-b-0 sm:grid-cols-[minmax(0,1fr)_11rem_minmax(0,1fr)_auto] sm:items-center">
+    <li className="grid gap-3 border-b border-line px-5 py-4 last:border-b-0 sm:grid-cols-[minmax(0,1fr)_11rem_minmax(0,1fr)_auto] sm:items-center">
       <span className="truncate text-xs text-faint" title={profile.id}>{profile.id}</span>
       <SelectInput
         aria-label={`Role for ${profile.display_name}`}
-        className="h-9 min-h-9 py-1 text-xs"
+        className="h-11 min-h-11 py-1 text-xs"
         value={role}
         onChange={(change) => setRole(change.target.value as Role)}
       >
@@ -162,7 +175,7 @@ function AccountRow({
       </SelectInput>
       <TextInput
         aria-label={`Display name for ${profile.display_name}`}
-        className="h-9 min-h-9 py-1 text-xs"
+        className="h-11 min-h-11 py-1 text-xs"
         value={name}
         onChange={(change) => setName(change.target.value)}
       />
@@ -181,7 +194,7 @@ export function SettingsPanel() {
   const fileRef = useRef<HTMLInputElement>(null);
   const {
     settings, updateSettings, reloadLocalPreferences, session, setLocalSession, signOut, sync, refreshSync,
-    supabaseConfigured, permissions, toast,
+    supabaseConfigured, permissions, online, toast,
   } = useApp();
   const conflicts = useConflicts();
   const localData = useLiveQuery(async () => ({
@@ -203,6 +216,18 @@ export function SettingsPanel() {
   const privateCount = localData.events.filter(
     (event) => event.visibility === "private" || Boolean(event.internalNotes.trim()),
   ).length;
+
+  const syncSummary = !online || sync.status === "offline"
+    ? { label: "Offline", className: "bg-caution-soft text-caution-text" }
+    : sync.status === "error" || openConflicts.length > 0
+      ? { label: "Needs attention", className: "bg-critical-soft text-critical" }
+      : sync.status === "syncing"
+        ? { label: "Syncing", className: "bg-accent-soft text-accent-text" }
+        : sync.status === "local-only"
+          ? { label: "Local device only", className: "bg-surface-subtle text-muted" }
+          : sync.pendingCount > 0
+            ? { label: "Waiting to sync", className: "bg-caution-soft text-caution-text" }
+            : { label: "Up to date", className: "bg-positive-soft text-positive" };
 
   const loadProfiles = useCallback(async () => {
     const client = getSupabase();
@@ -299,8 +324,10 @@ export function SettingsPanel() {
       <div className="space-y-5">
         {permissions.canManageSettings ? (
           <section className="panel p-5 sm:p-7">
-            <h2 className="editorial-title text-xl text-ink">Appearance &amp; defaults</h2>
-            <p className="mt-1 text-xs text-muted">These preferences are stored on this device.</p>
+            <SectionHeading
+              title="Appearance & defaults"
+              description="These preferences are stored on this device."
+            />
             <div className="mt-6 grid gap-4 sm:grid-cols-2">
               <Field label="Theme" htmlFor="settings-theme">
                 <SelectInput id="settings-theme" value={settings.themeMode} onChange={(change) => updateSettings({ themeMode: change.target.value as "light" | "dark" | "system" })}>
@@ -311,7 +338,10 @@ export function SettingsPanel() {
               </Field>
               <Field label="Opening year" htmlFor="settings-year">
                 <SelectInput id="settings-year" value={settings.initialYear} onChange={(change) => updateSettings({ initialYear: Number(change.target.value) })}>
-                  {Array.from({ length: 21 }, (_, index) => INITIAL_YEAR - 5 + index).map((value) => (
+                  {Array.from(new Set([
+                    ...Array.from({ length: 21 }, (_, index) => INITIAL_YEAR - 5 + index),
+                    settings.initialYear,
+                  ])).sort((a, b) => a - b).map((value) => (
                     <option key={value} value={value}>{value}</option>
                   ))}
                 </SelectInput>
@@ -330,32 +360,37 @@ export function SettingsPanel() {
                 </SelectInput>
               </Field>
             </div>
+            <dl className="mt-5 flex flex-wrap gap-x-8 gap-y-2 rounded-xl border border-line bg-surface-subtle px-4 py-3 text-xs">
+              <div className="flex gap-2"><dt className="text-muted">Week starts</dt><dd className="font-semibold text-ink">{settings.weekStart === 1 ? "Monday" : String(settings.weekStart)}</dd></div>
+              <div className="flex gap-2"><dt className="text-muted">Timezone</dt><dd className="font-semibold text-ink">{settings.timezone}</dd></div>
+            </dl>
           </section>
         ) : (
           <section className="panel p-5 sm:p-7">
-            <h2 className="editorial-title text-xl text-ink">Read-only preferences</h2>
-            <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted">
-              Your role can view the workspace but cannot change appearance defaults or synchronisation options. An administrator with settings access can update them.
-            </p>
+            <SectionHeading
+              title="Read-only preferences"
+              description="Your role can view the workspace but cannot change appearance defaults or synchronisation options. An administrator with settings access can update them."
+            />
           </section>
         )}
 
         <section className="panel p-5 sm:p-7">
-          <h2 className="editorial-title text-xl text-ink">Session &amp; access</h2>
-          <p className="mt-1 text-xs text-muted">
-            {session
+          <SectionHeading
+            title="Session & access"
+            description={session
               ? `Signed in as ${session.displayName} (${ROLE_LABELS[session.role]}) · ${session.mode === "supabase" ? "Shared account" : "Local demo session"}`
               : "No active session."}
-          </p>
-          <div className="mt-5">
+            aside={session ? <span className="chip bg-accent-soft text-accent-text">{ROLE_LABELS[session.role]}</span> : undefined}
+          />
+          <div className="mt-5 rounded-xl border border-line bg-surface-subtle p-4">
             <h3 className="text-sm font-semibold text-ink">Local demo role</h3>
-            <p className="mt-1 text-xs text-muted">Switching roles here only changes this device&apos;s permissions; it is not a shared account.</p>
+            <p className="mt-1 text-xs leading-relaxed text-muted">Switching roles here only changes this device&apos;s permissions; it is not a shared account.</p>
             <div className="mt-3 flex flex-wrap gap-2">
               {session?.mode === "local" ? ROLES.map((role) => (
                 <button
                   key={role}
                   type="button"
-                  className={`btn btn-sm ${session.role === role ? "btn-primary" : "btn-secondary"}`}
+                  className={cn("btn btn-sm min-h-11", session.role === role ? "bg-accent text-on-accent hover:bg-accent-hover" : "btn-secondary")}
                   aria-pressed={session.role === role}
                   onClick={() => switchRole(role)}
                 >
@@ -381,8 +416,11 @@ export function SettingsPanel() {
         {permissions.canManageAccounts ? (
           <section className="panel overflow-hidden">
             <div className="border-b border-line px-5 py-4">
-              <h2 className="editorial-title text-xl text-ink">Accounts</h2>
-              <p className="mt-1 text-xs text-muted">Shared accounts loaded from Supabase. Role changes take effect on the next sync.</p>
+              <SectionHeading
+                title="Accounts"
+                description="Shared accounts loaded from Supabase. Role changes take effect on the next sync."
+                aside={profilesLoading ? <span className="chip bg-accent-soft text-accent-text">Loading</span> : undefined}
+              />
             </div>
             {profilesLoading && profiles.length === 0 ? (
               <p className="p-5 text-sm text-muted">Loading accounts…</p>
@@ -408,17 +446,34 @@ export function SettingsPanel() {
 
         {permissions.canManageSettings ? (
           <section className="panel p-5 sm:p-7">
-            <h2 className="editorial-title text-xl text-ink">Data &amp; synchronisation</h2>
-            <p className="mt-1 text-xs text-muted">Keep a portable backup, or share changes through Supabase when it is configured.</p>
-            <dl className="mt-5 grid gap-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
-              <div><dt className="text-muted">Status</dt><dd className="mt-0.5 font-semibold text-ink">{sync.status}</dd></div>
-              <div><dt className="text-muted">Pending changes</dt><dd className="mt-0.5 font-semibold text-ink">{sync.pendingCount}</dd></div>
-              <div><dt className="text-muted">Open conflicts</dt><dd className="mt-0.5 font-semibold text-ink">{openConflicts.length}</dd></div>
-              <div><dt className="text-muted">Last successful sync</dt><dd className="mt-0.5 font-semibold text-ink">{sync.lastSuccessfulSyncAt ? new Date(sync.lastSuccessfulSyncAt).toLocaleString() : "Never"}</dd></div>
+            <SectionHeading
+              title="Data & synchronisation"
+              description="Keep a portable backup, or share changes through Supabase when it is configured."
+              aside={<span className={cn("chip", syncSummary.className)}>{syncSummary.label}</span>}
+            />
+            <dl className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="rounded-xl border border-line bg-surface-subtle p-3">
+                <dt className="text-xs text-muted">Status</dt>
+                <dd className="mt-1 text-sm font-semibold capitalize text-ink">{sync.status}</dd>
+              </div>
+              <div className="rounded-xl border border-line bg-surface-subtle p-3">
+                <dt className="text-xs text-muted">Pending changes</dt>
+                <dd className="mt-1 text-sm font-semibold text-ink">{sync.pendingCount}</dd>
+              </div>
+              <div className="rounded-xl border border-line bg-surface-subtle p-3">
+                <dt className="text-xs text-muted">Open conflicts</dt>
+                <dd className="mt-1 text-sm font-semibold text-ink">{openConflicts.length}</dd>
+              </div>
+              <div className="rounded-xl border border-line bg-surface-subtle p-3">
+                <dt className="text-xs text-muted">Last successful sync</dt>
+                <dd className="mt-1 text-sm font-semibold text-ink">{sync.lastSuccessfulSyncAt ? new Date(sync.lastSuccessfulSyncAt).toLocaleString() : "Never"}</dd>
+              </div>
             </dl>
-            {sync.lastError ? <p className="mt-3 rounded-lg bg-gold-soft/60 p-3 text-xs text-gold-text" role="status">{sync.lastError}</p> : null}
+            {sync.lastError ? (
+              <p className="mt-3 rounded-xl border border-line bg-caution-soft p-3 text-xs font-medium text-caution-text" role="status">{sync.lastError}</p>
+            ) : null}
             <div className="mt-5 flex flex-wrap gap-2">
-              <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => void runSync()}><RefreshCw size={15} aria-hidden="true" /> Sync now</button>
+              <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => void runSync()}><RefreshCw size={15} aria-hidden="true" /> {busy ? "Syncing…" : "Sync now"}</button>
               <button type="button" className="btn btn-secondary btn-sm" onClick={() => void exportData()}><Download size={15} aria-hidden="true" /> Download backup</button>
               <button type="button" className="btn btn-secondary btn-sm" onClick={() => fileRef.current?.click()}><Upload size={15} aria-hidden="true" /> Restore backup</button>
               <input
@@ -434,33 +489,37 @@ export function SettingsPanel() {
               />
             </div>
             {privateCount > 0 ? (
-              <p className="mt-3 rounded-lg bg-danger-soft/60 p-3 text-xs font-medium text-danger">
+              <p className="mt-3 rounded-xl border border-line bg-note p-3 text-xs font-medium text-caution-text">
                 This device has {privateCount} private event(s) or internal note(s). Backups include them in plain text; share the file carefully.
               </p>
             ) : null}
 
             {openConflicts.length > 0 ? (
               <div className="mt-6 border-t border-line pt-5">
-                <h3 className="text-sm font-semibold text-ink">Resolve conflicts</h3>
+                <SectionHeading
+                  title="Resolve conflicts"
+                  description="Choose which version to keep for each record, then resolve it."
+                  aside={<span className="chip bg-critical-soft text-critical">{openConflicts.length}</span>}
+                />
                 <ul className="mt-3 space-y-3">
                   {openConflicts.map((conflict) => (
-                    <li key={conflict.id} className="rounded-lg border border-line p-3">
-                      <p className="text-xs font-semibold text-ink">{conflictTitle(conflict, localData)}</p>
+                    <li key={conflict.id} className="rounded-xl border border-line bg-surface p-4">
+                      <p className="text-sm font-semibold text-ink">{conflictTitle(conflict, localData)}</p>
                       <p className="mt-1 text-[11px] text-faint">{conflict.entity} · Detected {new Date(conflict.detectedAt).toLocaleString()}</p>
                       <dl className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
-                        <div className="rounded-lg bg-surface-2 p-2">
+                        <div className="rounded-lg border border-line bg-surface-subtle p-2.5">
                           <dt className="font-semibold text-ink">This device</dt>
-                          <dd className="mt-0.5 text-muted">{recordSummary(conflict.local)}</dd>
+                          <dd className="mt-0.5 break-words text-muted">{recordSummary(conflict.local)}</dd>
                         </div>
-                        <div className="rounded-lg bg-surface-2 p-2">
+                        <div className="rounded-lg border border-line bg-surface-subtle p-2.5">
                           <dt className="font-semibold text-ink">Shared version</dt>
-                          <dd className="mt-0.5 text-muted">{recordSummary(conflict.remote)}</dd>
+                          <dd className="mt-0.5 break-words text-muted">{recordSummary(conflict.remote)}</dd>
                         </div>
                       </dl>
                       <div className="mt-3 flex flex-wrap items-center gap-2">
                         <SelectInput
                           aria-label="Conflict resolution"
-                          className="h-9 min-h-9 w-auto py-1 text-xs"
+                          className="h-11 min-h-11 w-auto py-1 text-xs"
                           value={resolutions[conflict.id] ?? "keep_remote"}
                           onChange={(change) => setResolutions((current) => ({ ...current, [conflict.id]: change.target.value as "keep_local" | "keep_remote" }))}
                         >
@@ -480,19 +539,21 @@ export function SettingsPanel() {
         {permissions.canViewAudit ? (
           <section className="panel overflow-hidden">
             <div className="border-b border-line px-5 py-4">
-              <h2 className="editorial-title text-xl text-ink">Audit trail</h2>
-              <p className="mt-1 text-xs text-muted">The latest 50 changes recorded on this device.</p>
+              <SectionHeading
+                title="Audit trail"
+                description="The latest 50 changes recorded on this device."
+              />
             </div>
             {audit.length === 0 ? (
               <p className="p-5 text-sm text-muted">No changes recorded yet.</p>
             ) : (
               <ul className="divide-y divide-line">
                 {audit.map((entry) => (
-                  <li key={entry.id} className="flex flex-col gap-1 px-5 py-3 text-xs sm:grid sm:grid-cols-[10rem_10rem_1fr_auto] sm:items-center sm:gap-4">
+                  <li key={entry.id} className="flex flex-col gap-2 px-5 py-3 text-xs sm:grid sm:grid-cols-[10rem_11rem_1fr_auto] sm:items-center sm:gap-4">
                     <span className="text-faint">{new Date(entry.at).toLocaleString()}</span>
-                    <span className="font-semibold text-ink">{friendlyAction(entry.action)}</span>
+                    <span className="chip justify-self-start bg-surface-subtle text-ink">{friendlyAction(entry.action)}</span>
                     <span className="text-muted">{ENTITY_LABELS[entry.entity] ?? entry.entity}</span>
-                    <span className="text-faint sm:text-right">{entry.actor}</span>
+                    <span className="min-w-0 truncate text-faint sm:text-right">{entry.actor}</span>
                   </li>
                 ))}
               </ul>
