@@ -53,8 +53,8 @@ for y in range(fitted_light.height):
             light_pixels[x, y] = (MOONLIGHT[0], MOONLIGHT[1], MOONLIGHT[2], alpha)
 fitted_light.save(FITTED_LIGHT, optimize=True)
 
-encoded = base64.b64encode(FITTED.read_bytes()).decode("ascii")
-source_width, source_height = fitted.size
+encoded = base64.b64encode(SOURCE.read_bytes()).decode("ascii")
+source_width, source_height = source.size
 
 
 def render(size: int, maskable: bool = False) -> Image.Image:
@@ -64,7 +64,7 @@ def render(size: int, maskable: bool = False) -> Image.Image:
     scale = min(available / source_width, available / source_height)
     width = max(1, round(source_width * scale))
     height = max(1, round(source_height * scale))
-    icon_logo = fitted.resize((width, height), Image.Resampling.LANCZOS)
+    icon_logo = source.resize((width, height), Image.Resampling.LANCZOS)
     left = (size - width) // 2
     top = (size - height) // 2
     image.alpha_composite(icon_logo, (left, top))
@@ -122,7 +122,7 @@ favicon_svg = (
     '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">'
     '<rect width="64" height="64" rx="14" fill="#F4F0E8"/>'
     '<rect x="1" y="1" width="62" height="62" rx="13" fill="none" stroke="#2B2233" stroke-width="2"/>'
-    f'<image x="3" y="3" width="58" height="58" href="data:image/png;base64,{encoded}"/>'
+    f'<image x="2" y="2" width="60" height="60" href="data:image/png;base64,{encoded}"/>'
     "</svg>\n"
 )
 (PUBLIC / "favicon.svg").write_text(favicon_svg, encoding="utf-8")
