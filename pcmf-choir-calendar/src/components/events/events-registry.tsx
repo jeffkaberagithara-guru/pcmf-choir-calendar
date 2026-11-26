@@ -13,7 +13,7 @@ import { exportEventsCsv, exportEventsIcs } from "@/lib/export";
 import { cn } from "@/lib/utils";
 import { visibleEvents } from "@/lib/visibility";
 import {
-  addYearsToKey, eventHorizonEnd, expandOccurrences, formatDisplayDate, formatTime,
+  allEventsRange, expandOccurrences, formatDisplayDate, formatTime,
   MAX_YEAR, MIN_YEAR, MONTH_NAMES, todayKey,
 } from "@/lib/dates";
 import type { EventOccurrence, EventStatus } from "@/types";
@@ -36,18 +36,7 @@ export function EventsRegistry() {
     window.setTimeout(() => document.getElementById("events-search")?.focus(), 30);
   }, []);
 
-  const allRange = useMemo(() => {
-    const today = todayKey();
-    const fallbackEnd = addYearsToKey(today, 5);
-    const first = events.reduce((min, event) => (event.startDate < min ? event.startDate : min), today);
-    const last = events.reduce((max, event) => {
-      const bound = eventHorizonEnd(event, fallbackEnd);
-      return bound > max ? bound : max;
-    }, fallbackEnd);
-    const upper = last > `${MAX_YEAR}-12-31` ? `${MAX_YEAR}-12-31` : last;
-    const lower = first < `${MIN_YEAR}-01-01` ? `${MIN_YEAR}-01-01` : first;
-    return [lower <= upper ? lower : upper, upper] as const;
-  }, [events]);
+  const allRange = useMemo(() => allEventsRange(events, todayKey()), [events]);
 
   const years = useMemo(() => {
     const values = expandOccurrences(events, allRange[0], allRange[1])
