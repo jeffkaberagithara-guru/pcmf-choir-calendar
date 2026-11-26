@@ -36,6 +36,11 @@ interface FormState {
   attachments: Attachment[];
 }
 
+const DETAIL_ERROR_KEYS = [
+  "frequency", "interval", "weekdays", "recurrenceEndDate",
+  "recurrenceCount", "visibility", "internalNotes",
+];
+
 function initialForm(date: string, categoryId: string, isMember: boolean): FormState {
   return {
     title: "", categoryId, startDate: date, endDate: date,
@@ -123,7 +128,9 @@ export function QuickAddDialog() {
     const status = asDraft ? "draft" : form.status;
     const parsed = eventSchema.safeParse({ ...form, status });
     if (!parsed.success) {
-      setErrors(fieldErrors(parsed.error));
+      const nextErrors = fieldErrors(parsed.error);
+      setErrors(nextErrors);
+      if (DETAIL_ERROR_KEYS.some((key) => nextErrors[key])) setDetailsOpen(true);
       window.setTimeout(() => focusFirstInvalid(document.querySelector<HTMLElement>("[data-dialog-panel]")), 0);
       return;
     }
@@ -160,7 +167,7 @@ export function QuickAddDialog() {
         },
         session?.displayName,
       );
-      toast(asDraft ? "Draft saved on this device" : "Event saved on this device", "success");
+      toast(asDraft ? `“${parsed.data.title}” saved as a draft` : `“${parsed.data.title}” saved on this device`, "success");
       closeQuickAdd();
     } catch {
       toast("The event could not be saved. Please try again.", "error");
@@ -184,6 +191,9 @@ export function QuickAddDialog() {
       size="lg"
       footer={
         <>
+          <span className="mr-auto text-xs text-muted" role="status" aria-live="polite">
+            {submitting ? "Saving on this device…" : "Saved here, then synced when available."}
+          </span>
           <button type="button" className="btn btn-ghost" onClick={closeQuickAdd}>Cancel</button>
           <button type="button" className="btn btn-secondary" disabled={submitting} onClick={() => void submit(true)}>
             <Save size={16} aria-hidden="true" /> Save draft
@@ -194,68 +204,80 @@ export function QuickAddDialog() {
         </>
       }
     >
-      <form className="space-y-5" onSubmit={(event) => { event.preventDefault(); void submit(false); }} noValidate>
-        <Field label="Event title" htmlFor="event-title" error={errors.title} required>
-          <TextInput id="event-title" data-autofocus value={form.title} onChange={(event) => set("title", event.target.value)} placeholder="e.g. Choir rehearsal" aria-invalid={Boolean(errors.title)} />
-        </Field>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Category" htmlFor="event-category" error={errors.categoryId} required>
-            <SelectInput id="event-category" value={form.categoryId} onChange={(event) => set("categoryId", event.target.value)} aria-invalid={Boolean(errors.categoryId)}>
-              <option value="">Choose a category</option>
-              {categories.map((category) => <option key={category.id} value={category.id}>{category.group} — {category.name}</option>)}
-            </SelectInput>
+      <form className="space-y-6" onSubmit={(event) => { event.preventDefault(); void submit(false); }} noValidate>
+        <div className="space-y-4">
+          <p className="eyebrow">The essentials</p>
+          <Field label="Event title" htmlFor="event-title" error={errors.title} required>
+            <TextInput id="event-title" data-autofocus value={form.title} onChange={(event) => set("title", event.target.value)} placeholder="e.g. Choir rehearsal" aria-invalid={Boolean(errors.title)} />
           </Field>
-          <Field label="Status" htmlFor="event-status" error={errors.status}>
-            <SelectInput id="event-status" value={form.status} onChange={(event) => set("status", event.target.value)}>
-              {EVENT_STATUSES.map((status) => <option key={status} value={status}>{STATUS_LABELS[status]}</option>)}
-            </SelectInput>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Category" htmlFor="event-category" error={errors.categoryId} required>
+              <SelectInput id="event-category" value={form.categoryId} onChange={(event) => set("categoryId", event.target.value)} aria-invalid={Boolean(errors.categoryId)}>
+                <option value="">Choose a category</option>
+                {categories.map((category) => <option key={category.id} value={category.id}>{category.group} — {category.name}</option>)}
+              </SelectInput>
+            </Field>
+            <Field label="Status" htmlFor="event-status" error={errors.status}>
+              <SelectInput id="event-status" value={form.status} onChange={(event) => set("status", event.target.value)}>
+                {EVENT_STATUSES.map((status) => <option key={status} value={status}>{STATUS_LABELS[status]}</option>)}
+              </SelectInput>
+            </Field>
+          </div>
+        </div>
+
+        <div className="space-y-4 border-t border-line pt-5">
+          <p className="eyebrow">When &amp; where</p>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Date" htmlFor="event-date" error={errors.startDate} required>
+              <TextInput id="event-date" type="date" value={form.startDate} onChange={(event) => { set("startDate", event.target.value); set("endDate", event.target.value); }} aria-invalid={Boolean(errors.startDate)} />
+            </Field>
+            <Field label="End date (for multi-day events)" htmlFor="event-end-date" error={errors.endDate}>
+              <TextInput id="event-end-date" type="date" min={form.startDate} value={form.endDate} onChange={(event) => set("endDate", event.target.value)} aria-invalid={Boolean(errors.endDate)} />
+            </Field>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Start time" htmlFor="event-start" error={errors.startTime}>
+              <TextInput id="event-start" type="time" disabled={form.allDay} value={form.startTime} onChange={(event) => set("startTime", event.target.value)} aria-invalid={Boolean(errors.startTime)} />
+            </Field>
+            <Field label="End time" htmlFor="event-end" error={errors.endTime}>
+              <TextInput id="event-end" type="time" disabled={form.allDay} value={form.endTime} onChange={(event) => set("endTime", event.target.value)} aria-invalid={Boolean(errors.endTime)} />
+            </Field>
+          </div>
+
+          <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-line bg-surface-subtle px-3 py-2.5 text-sm text-ink transition-colors hover:bg-surface-muted">
+            <input type="checkbox" checked={form.allDay} onChange={(event) => set("allDay", event.target.checked)} className="h-4 w-4 shrink-0 accent-accent" />
+            All-day activity
+          </label>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Venue" htmlFor="event-location" error={errors.location}>
+              <TextInput id="event-location" value={form.location} onChange={(event) => set("location", event.target.value)} placeholder="Optional" />
+            </Field>
+            <Field label="Coordinator" htmlFor="event-coordinator" error={errors.coordinator}>
+              <TextInput id="event-coordinator" value={form.coordinator} onChange={(event) => set("coordinator", event.target.value)} placeholder="Enter a name when known" />
+            </Field>
+          </div>
+
+          <Field label="Short description" htmlFor="event-description" error={errors.description}>
+            <TextArea id="event-description" rows={3} value={form.description} onChange={(event) => set("description", event.target.value)} placeholder="What should choir members know about this activity?" />
           </Field>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Date" htmlFor="event-date" error={errors.startDate} required>
-            <TextInput id="event-date" type="date" value={form.startDate} onChange={(event) => { set("startDate", event.target.value); set("endDate", event.target.value); }} aria-invalid={Boolean(errors.startDate)} />
-          </Field>
-          <Field label="End date (for multi-day events)" htmlFor="event-end-date" error={errors.endDate}>
-            <TextInput id="event-end-date" type="date" min={form.startDate} value={form.endDate} onChange={(event) => set("endDate", event.target.value)} aria-invalid={Boolean(errors.endDate)} />
-          </Field>
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Start time" htmlFor="event-start" error={errors.startTime}>
-            <TextInput id="event-start" type="time" disabled={form.allDay} value={form.startTime} onChange={(event) => set("startTime", event.target.value)} aria-invalid={Boolean(errors.startTime)} />
-          </Field>
-          <Field label="End time" htmlFor="event-end" error={errors.endTime}>
-            <TextInput id="event-end" type="time" disabled={form.allDay} value={form.endTime} onChange={(event) => set("endTime", event.target.value)} aria-invalid={Boolean(errors.endTime)} />
-          </Field>
-        </div>
-
-        <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-line px-3 text-sm text-ink">
-          <input type="checkbox" checked={form.allDay} onChange={(event) => set("allDay", event.target.checked)} className="h-4 w-4 accent-[#173B32]" />
-          All-day activity
-        </label>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Venue" htmlFor="event-location" error={errors.location}>
-            <TextInput id="event-location" value={form.location} onChange={(event) => set("location", event.target.value)} placeholder="Optional" />
-          </Field>
-          <Field label="Coordinator" htmlFor="event-coordinator" error={errors.coordinator}>
-            <TextInput id="event-coordinator" value={form.coordinator} onChange={(event) => set("coordinator", event.target.value)} placeholder="Enter a name when known" />
-          </Field>
-        </div>
-
-        <Field label="Short description" htmlFor="event-description" error={errors.description}>
-          <TextArea id="event-description" rows={3} value={form.description} onChange={(event) => set("description", event.target.value)} placeholder="What should choir members know about this activity?" />
-        </Field>
-
-        <div className="rounded-xl border border-line">
-          <button type="button" className="flex w-full items-center justify-between px-4 py-3 text-left text-sm font-semibold text-ink" aria-expanded={detailsOpen} onClick={() => setDetailsOpen((value) => !value)}>
+        <div className="overflow-hidden rounded-xl border border-line">
+          <button
+            type="button"
+            className="flex min-h-11 w-full items-center justify-between gap-3 bg-surface-subtle px-4 py-3 text-left text-sm font-semibold text-ink transition-colors hover:bg-surface-muted"
+            aria-expanded={detailsOpen}
+            aria-controls="event-add-details"
+            onClick={() => setDetailsOpen((value) => !value)}
+          >
             <span>Additional details</span>
             <ChevronDown size={17} aria-hidden="true" className={detailsOpen ? "rotate-180 transition-transform" : "transition-transform"} />
           </button>
           {detailsOpen ? (
-            <div className="space-y-5 border-t border-line px-4 py-4">
+            <div id="event-add-details" className="space-y-5 border-t border-line p-4 sm:p-5">
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="Repeat" htmlFor="event-frequency" error={errors.frequency}>
                   <SelectInput id="event-frequency" value={form.frequency} onChange={(event) => set("frequency", event.target.value as RecurrenceFrequency)}>
@@ -276,12 +298,12 @@ export function QuickAddDialog() {
                 <Field label="Repeat on" error={errors.weekdays}>
                   <div className="flex flex-wrap gap-2">
                     {dayNames.map((day) => (
-                      <label key={day.value} className="flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border border-line px-3 text-xs font-semibold text-ink">
+                      <label key={day.value} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-line bg-surface-subtle px-3 text-xs font-semibold text-ink transition-colors hover:bg-surface-muted">
                         <input
                           type="checkbox"
                           checked={form.weekdays.includes(day.value)}
                           onChange={(event) => set("weekdays", event.target.checked ? [...form.weekdays, day.value] : form.weekdays.filter((value) => value !== day.value))}
-                          className="h-4 w-4 accent-[#173B32]"
+                          className="h-4 w-4 shrink-0 accent-accent"
                         />
                         {day.label}
                       </label>
@@ -299,37 +321,42 @@ export function QuickAddDialog() {
                 </Field>
               </div>
 
-              <Field label="Assigned people" htmlFor="event-people" hint="Separate names with commas. Only add names when officially assigned.">
-                <TextInput id="event-people" value={form.people} onChange={(event) => set("people", event.target.value)} placeholder="Optional" />
-              </Field>
+              <div className="border-t border-line pt-5">
+                <p className="eyebrow mb-3">People &amp; access</p>
+                <div className="space-y-4">
+                  <Field label="Assigned people" htmlFor="event-people" hint="Separate names with commas. Only add names when officially assigned.">
+                    <TextInput id="event-people" value={form.people} onChange={(event) => set("people", event.target.value)} placeholder="Optional" />
+                  </Field>
 
-              <Field label="Visibility" htmlFor="event-visibility">
-                <SelectInput id="event-visibility" value={form.visibility} onChange={(event) => set("visibility", event.target.value as "published" | "private")}>
-                  <option value="published">Published to choir members</option>
-                  {permissions.canViewPrivate ? <option value="private">Private — organisers only</option> : null}
-                </SelectInput>
-              </Field>
+                  <Field label="Visibility" htmlFor="event-visibility">
+                    <SelectInput id="event-visibility" value={form.visibility} onChange={(event) => set("visibility", event.target.value as "published" | "private")}>
+                      <option value="published">Published to choir members</option>
+                      {permissions.canViewPrivate ? <option value="private">Private — organisers only</option> : null}
+                    </SelectInput>
+                  </Field>
 
-              {permissions.canViewPrivate ? (
-                <Field label="Internal notes (organisers only)" htmlFor="event-notes">
-                  <TextArea id="event-notes" rows={2} value={form.internalNotes} onChange={(event) => set("internalNotes", event.target.value)} />
-                </Field>
-              ) : null}
+                  {permissions.canViewPrivate ? (
+                    <Field label="Internal notes (organisers only)" htmlFor="event-notes">
+                      <TextArea id="event-notes" rows={2} value={form.internalNotes} onChange={(event) => set("internalNotes", event.target.value)} />
+                    </Field>
+                  ) : null}
+                </div>
+              </div>
 
-              <div>
+              <div className="border-t border-line pt-5">
                 <p className="field-label">Attachments (max 2 MB each)</p>
-                <label className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-line-strong bg-surface-2/40 px-3 text-sm font-medium text-muted hover:border-brand">
+                <label className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-line-strong bg-note px-3 py-2.5 text-sm font-medium text-muted transition-colors hover:border-accent hover:text-ink">
                   <Paperclip size={16} aria-hidden="true" /> Choose files
                   <input type="file" multiple className="sr-only" onChange={(event) => void handleFiles(event.target.files)} />
                 </label>
-                {attachmentError ? <p className="mt-1.5 text-xs font-medium text-danger" role="alert">{attachmentError}</p> : null}
+                {attachmentError ? <p className="mt-1.5 text-xs font-medium text-critical" role="alert">{attachmentError}</p> : null}
                 {form.attachments.length > 0 ? (
                   <ul className="mt-3 space-y-2">
                     {form.attachments.map((attachment) => (
-                      <li key={attachment.id} className="flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-xs">
+                      <li key={attachment.id} className="flex items-center gap-2 rounded-lg border border-line bg-surface px-3 py-2 text-xs">
                         <span className="min-w-0 flex-1 truncate text-ink">{attachment.name}</span>
                         <span className="text-faint">{Math.round(attachment.size / 1024)} KB</span>
-                        <button type="button" className="btn-icon h-7 w-7" aria-label={`Remove ${attachment.name}`} onClick={() => set("attachments", form.attachments.filter((item) => item.id !== attachment.id))}>
+                        <button type="button" className="btn-icon h-11 w-11" aria-label={`Remove ${attachment.name}`} onClick={() => set("attachments", form.attachments.filter((item) => item.id !== attachment.id))}>
                           <Trash2 size={14} aria-hidden="true" />
                         </button>
                       </li>
