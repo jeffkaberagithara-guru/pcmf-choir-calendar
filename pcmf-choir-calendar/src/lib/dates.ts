@@ -137,6 +137,20 @@ export function yearDates(year: number): string[] {
   return result;
 }
 
+export function allEventsRange(events: ChoirEvent[], today: string): readonly [string, string] {
+  const fallbackEnd = addYearsToKey(today, 5);
+  const lowerBound = `${MIN_YEAR}-01-01`;
+  const upperBound = `${MAX_YEAR}-12-31`;
+  const first = events.reduce((min, event) => (event.startDate < min ? event.startDate : min), today);
+  const last = events.reduce((max, event) => {
+    const bound = eventHorizonEnd(event, fallbackEnd);
+    return bound > max ? bound : max;
+  }, fallbackEnd);
+  const lower = first < lowerBound ? lowerBound : first;
+  const upper = last > upperBound ? upperBound : last;
+  return [lower <= upper ? lower : upper, upper];
+}
+
 export function isLeapYear(year: number): boolean {
   return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
 }
