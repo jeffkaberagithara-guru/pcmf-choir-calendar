@@ -19,6 +19,34 @@ function csvCell(value: unknown): string {
   return `"${text.replace(/"/g, '""')}"`;
 }
 
+export function canonicalOccurrences(occurrences: EventOccurrence[]): EventOccurrence[] {
+  const groups = new Map<string, { occurrence: EventOccurrence; clipped: boolean }>();
+  for (const occurrence of occurrences) {
+    const hash = occurrence.occurrenceId.indexOf("#");
+    const clipped = hash >= 0;
+    const baseId = clipped ? occurrence.occurrenceId.slice(0, hash) : occurrence.occurrenceId;
+    const candidate = clipped ? { ...occurrence, occurrenceId: baseId } : occurrence;
+    const current = groups.get(baseId);
+    if (!current || (current.clipped && !clipped) || (current.clipped === clipped && candidate.date < current.occurrence.date)) {
+      groups.set(baseId, { occurrence: candidate, clipped });
+    }
+  }
+  return [...groups.values()]
+    .map(({ occurrence }) => occurrence)
+    .sort((a, b) => {
+      if (a.date !== b.date) return a.date.localeCompare(b.date);
+      const timeOrder = (a.event.startTime || "00:00").localeCompare(b.event.startTime || "00:00");
+      return timeOrder !== 0 ? timeOrder : a.occurrenceId.localeCompare(b.occurrenceId);
+    });
+}
+
+export function canonicalEndDate(occurrence: Pick<EventOccurrence, "event" | "date" | "occurrenceId">): string {
+  const at = occurrence.occurrenceId.lastIndexOf("@");
+  const candidate = at >= 0 ? occurrence.occurrenceId.slice(at + 1) : occurrence.event.startDate;
+  const start = /^\d{4}-\d{2}-\d{2}$/.test(candidate) ? candidate : occurrence.date;
+  return occurrenceEndDate({ event: occurrence.event, date: start });
+}
+
 export function exportEventsCsv(
   occurrences: EventOccurrence[],
   categories: EventCategory[],
@@ -26,7 +54,7 @@ export function exportEventsCsv(
 ): void {
   const rows = [
     ["Date", "Title", "Category", "Status", "Start", "End", "All day", "Venue", "Coordinator", "Description"],
-    ...occurrences.map(({ event, date }) => [
+    ...canonicalOccurrences(occurrences).map(({ event, date }) => [
       date,
       event.title,
       categories.find((item) => item.id === event.categoryId)?.name ?? "Uncategorised",
@@ -72,8 +100,8 @@ export function exportEventsIcs(
     "X-WR-CALNAME:PCMF Choir Calendar",
     "X-WR-TIMEZONE:Africa/Nairobi",
   ];
-  for (const { event, date, occurrenceId } of occurrences) {
-    const end = occurrenceEndDate({ event, date });
+  for (const { event, date, occurrenceId } of canonicalOccurrences(occurrences)) {
+    const end = canonicalEndDate({ event, date, occurrenceId });
     const category = categories.find((item) => item.id === event.categoryId)?.name ?? "Choir";
     lines.push(
       "BEGIN:VEVENT",
