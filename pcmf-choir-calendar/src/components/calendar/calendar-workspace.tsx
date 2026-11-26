@@ -15,7 +15,7 @@ import { DailyTimeline } from "@/components/calendar/daily-timeline";
 import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState } from "@/components/ui/empty-state";
 import { STATUS_CLASSES, STATUS_LABELS } from "@/lib/permissions";
-import { exportEventsCsv, exportEventsIcs } from "@/lib/export";
+import { canonicalOccurrences, exportEventsCsv, exportEventsIcs } from "@/lib/export";
 import {
   addDaysToKey, clampYear, expandOccurrences, formatDisplayDate, fromDateKey,
   isValidDateKey, MAX_YEAR, MIN_YEAR, monthGrid, MONTH_NAMES, startOfWeek,
@@ -90,6 +90,14 @@ export function CalendarWorkspace({ view }: { view: "month" | "week" | "day" }) 
     () => expandOccurrences(events, selectedDate, selectedDate, { includeMultiDayDates: true }),
     [events, selectedDate],
   );
+  const exportOccurrences = useMemo(() => canonicalOccurrences(occurrences), [occurrences]);
+  const occurrenceCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const occurrence of occurrences) {
+      counts.set(occurrence.date, (counts.get(occurrence.date) ?? 0) + 1);
+    }
+    return counts;
+  }, [occurrences]);
 
   const shift = (direction: -1 | 1) => {
     if (view === "day") {
@@ -166,11 +174,11 @@ export function CalendarWorkspace({ view }: { view: "month" | "week" | "day" }) 
         actions={
           <>
             <button type="button" className="btn btn-secondary" onClick={() => {
-              exportEventsCsv(occurrences, categories, `pcmf-${range[0]}-to-${range[1]}.csv`);
+              exportEventsCsv(exportOccurrences, categories, `pcmf-${range[0]}-to-${range[1]}.csv`);
               toast("Calendar exported as CSV", "success");
             }} aria-label="Export calendar as CSV"><FileSpreadsheet size={16} aria-hidden="true" /><span className="hidden sm:inline">CSV</span></button>
             <button type="button" className="btn btn-secondary" onClick={() => {
-              exportEventsIcs(occurrences, categories, `pcmf-${range[0]}-to-${range[1]}.ics`);
+              exportEventsIcs(exportOccurrences, categories, `pcmf-${range[0]}-to-${range[1]}.ics`);
               toast("Calendar exported as iCalendar", "success");
             }} aria-label="Export calendar as iCalendar"><Download size={16} aria-hidden="true" /><span className="hidden sm:inline">.ics</span></button>
             <Link href={`/print?${printParams.toString()}`} className="btn btn-secondary" target="_blank" rel="noopener noreferrer" aria-label="Print calendar"><Printer size={16} aria-hidden="true" /><span className="hidden sm:inline">Print</span></Link>
@@ -186,9 +194,8 @@ export function CalendarWorkspace({ view }: { view: "month" | "week" | "day" }) 
               <Link
                 key={link.path}
                 href={href}
-                aria-current={link.active ? "page" : undefined}
-                onClick={() => router.prefetch(href)}
-                className={cn("min-h-8 rounded-md px-3 text-xs font-semibold", link.active ? "bg-brand text-bg" : "text-muted hover:bg-surface-2")}
+                  aria-current={link.active ? "page" : undefined}
+                  className={cn("min-h-8 rounded-md px-3 text-xs font-semibold", link.active ? "bg-brand text-bg" : "text-muted hover:bg-surface-2")}
               >
                 {link.label}
               </Link>
@@ -236,7 +243,7 @@ export function CalendarWorkspace({ view }: { view: "month" | "week" | "day" }) 
               <div className="sm:hidden">
                 <div className="panel mb-4 flex gap-1 overflow-x-auto p-2" aria-label="Choose a date in the selected week">
                   {Array.from({ length: 7 }, (_, index) => addDaysToKey(weekStart, index)).map((date) => {
-                    const count = expandOccurrences(events, date, date).length;
+                    const count = occurrenceCounts.get(date) ?? 0;
                     return (
                       <button
                         key={date}
