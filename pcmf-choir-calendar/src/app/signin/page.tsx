@@ -69,23 +69,21 @@ export default function SignInPage() {
           : undefined;
 
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-bg px-5 py-12">
+    <main className="flex min-h-dvh items-center justify-center bg-canvas px-5 py-12">
       <div className="w-full max-w-md">
-        <Link href="/welcome" className="inline-flex items-center gap-2 text-sm text-muted hover:text-ink"><ArrowLeft size={16} aria-hidden="true" /> Back</Link>
+        <Link href="/welcome" className="inline-flex min-h-11 items-center gap-2 text-sm text-muted hover:text-ink"><ArrowLeft size={16} aria-hidden="true" /> Back</Link>
         <div className="panel mt-6 p-6 sm:p-8">
-          <span className="flex h-11 w-11 items-center justify-center rounded-xl border border-line bg-bg p-1.5 shadow-panel">
-            <BrandLogo size={44} className="h-full w-full" priority />
-          </span>
+          <BrandLogo size={48} className="h-12 w-12" priority />
           <p className="eyebrow mt-6">Shared calendar</p>
           <h1 className="editorial-title mt-2 text-3xl text-ink">Sign in</h1>
           <p className="mt-2 text-sm text-muted">Use the account invited by your choir administrator.</p>
           {error ? (
-            <div className="mt-6 rounded-lg bg-danger-soft p-3 text-sm font-medium text-danger" role="alert">
+            <div className="mt-6 rounded-lg border border-critical/30 bg-critical-soft p-3 text-sm font-medium text-critical" role="alert">
               {error.message}
             </div>
           ) : null}
           {!supabaseConfigured ? (
-            <p className="mt-6 rounded-lg bg-gold-soft p-4 text-sm text-gold-text">
+            <p className="mt-6 rounded-lg border border-caution/30 bg-caution-soft p-4 text-sm leading-relaxed text-caution-text">
               Supabase is not configured in this build. Use a device-local session from the welcome page, or copy .env.example to your environment and apply supabase/schema.sql.
             </p>
           ) : (
