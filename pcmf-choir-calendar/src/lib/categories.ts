@@ -8,22 +8,22 @@ export interface CategoryColor {
 }
 
 export const CATEGORY_COLORS: Record<string, CategoryColor> = {
-  sage: { bg: "#E6EEE7", bgDark: "#234137", text: "#234B3C", textDark: "#D2E7D8" },
-  gold: { bg: "#F4EAD9", bgDark: "#443521", text: "#77521F", textDark: "#F0D2A1" },
-  blue: { bg: "#E4ECF3", bgDark: "#233A4D", text: "#2D506B", textDark: "#C6DDF0" },
-  plum: { bg: "#F0E7EF", bgDark: "#3E2D3E", text: "#6C3F68", textDark: "#EACAE5" },
-  clay: { bg: "#F4E8E1", bgDark: "#453129", text: "#7C4D34", textDark: "#EECDB7" },
-  teal: { bg: "#E1EFEC", bgDark: "#1D3D3B", text: "#215E56", textDark: "#BCE3D9" },
-  rose: { bg: "#F6E7E8", bgDark: "#472C30", text: "#80414B", textDark: "#F0C8CD" },
-  indigo: { bg: "#E8E9F3", bgDark: "#2C3050", text: "#454B7D", textDark: "#CED1F0" },
-  olive: { bg: "#EAEEDC", bgDark: "#37402A", text: "#546234", textDark: "#DCE9BE" },
-  slate: { bg: "#E9ECEA", bgDark: "#2D3935", text: "#48534E", textDark: "#CCD7D1" },
-  amber: { bg: "#F7EDD7", bgDark: "#45361E", text: "#7C5A16", textDark: "#F4DCA8" },
-  mint: { bg: "#E3F1E8", bgDark: "#1F3E32", text: "#2C6948", textDark: "#BFE6CD" },
-  sandstone: { bg: "#F0EDE4", bgDark: "#3B3830", text: "#665E4C", textDark: "#E3DDCC" },
-  coral: { bg: "#F7E9E3", bgDark: "#472F29", text: "#8A4933", textDark: "#F2C9B8" },
-  lilac: { bg: "#EEE8F4", bgDark: "#362D46", text: "#5E4A80", textDark: "#D9CAEC" },
-  forest: { bg: "#DDE9E0", bgDark: "#1C3B2F", text: "#1D4B37", textDark: "#C4E2CB" },
+  sage: { bg: "#DCE8DF", bgDark: "#28343C", text: "#245B59", textDark: "#86B9A9" },
+  gold: { bg: "#F4F0E8", bgDark: "#1F2630", text: "#A64F3C", textDark: "#D18A70" },
+  blue: { bg: "#DCE8DF", bgDark: "#28343C", text: "#245B59", textDark: "#86B9A9" },
+  plum: { bg: "#F4F0E8", bgDark: "#1F2630", text: "#2B2233", textDark: "#F3EFE7" },
+  clay: { bg: "#F4F0E8", bgDark: "#1F2630", text: "#A64F3C", textDark: "#D18A70" },
+  teal: { bg: "#DCE8DF", bgDark: "#28343C", text: "#245B59", textDark: "#86B9A9" },
+  rose: { bg: "#F4F0E8", bgDark: "#1F2630", text: "#A64F3C", textDark: "#D18A70" },
+  indigo: { bg: "#F4F0E8", bgDark: "#1F2630", text: "#2B2233", textDark: "#F3EFE7" },
+  olive: { bg: "#DCE8DF", bgDark: "#28343C", text: "#245B59", textDark: "#86B9A9" },
+  slate: { bg: "#DCE8DF", bgDark: "#28343C", text: "#2B2233", textDark: "#F3EFE7" },
+  amber: { bg: "#F4F0E8", bgDark: "#1F2630", text: "#A64F3C", textDark: "#D18A70" },
+  mint: { bg: "#DCE8DF", bgDark: "#28343C", text: "#245B59", textDark: "#86B9A9" },
+  sandstone: { bg: "#F4F0E8", bgDark: "#1F2630", text: "#5B5A58", textDark: "#C3C7C0" },
+  coral: { bg: "#F4F0E8", bgDark: "#1F2630", text: "#A64F3C", textDark: "#D18A70" },
+  lilac: { bg: "#F4F0E8", bgDark: "#1F2630", text: "#2B2233", textDark: "#F3EFE7" },
+  forest: { bg: "#DCE8DF", bgDark: "#28343C", text: "#245B59", textDark: "#86B9A9" },
 };
 
 export const CATEGORY_COLOR_KEYS = Object.keys(CATEGORY_COLORS);
