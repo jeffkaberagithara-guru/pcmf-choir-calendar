@@ -7,7 +7,7 @@ import { useApp } from "@/components/providers/app-provider";
 import { db } from "@/lib/offline/db";
 import { saveCategory, deleteCategory } from "@/lib/offline/repository";
 import { CATEGORY_COLORS, CATEGORY_COLOR_KEYS } from "@/lib/categories";
-import { Dialog } from "@/components/ui/dialog";
+import { Dialog, focusFirstInvalid } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Field, SelectInput, TextInput } from "@/components/ui/field";
 import { categorySchema, fieldErrors } from "@/lib/validation";
@@ -21,22 +21,22 @@ interface FormState {
 }
 
 const COLOR_LABELS: Record<string, string> = {
-  sage: "Sage green",
-  gold: "Warm gold",
-  blue: "Sky blue",
-  plum: "Plum",
-  clay: "Clay",
-  teal: "Teal",
-  rose: "Rose",
-  indigo: "Indigo",
-  olive: "Olive",
-  slate: "Slate",
-  amber: "Amber",
-  mint: "Mint",
-  sandstone: "Sandstone",
-  coral: "Coral",
-  lilac: "Lilac",
-  forest: "Forest green",
+  sage: "Celadon · sage",
+  gold: "Porcelain · brass",
+  blue: "Mineral · blue",
+  plum: "Aubergine · plum",
+  clay: "Oxidised copper · clay",
+  teal: "Mineral teal",
+  rose: "Oxidised copper · rose",
+  indigo: "Aubergine · indigo",
+  olive: "Celadon · olive",
+  slate: "Aubergine · slate",
+  amber: "Oxidised copper · amber",
+  mint: "Celadon · mint",
+  sandstone: "Porcelain · sandstone",
+  coral: "Oxidised copper · coral",
+  lilac: "Aubergine · lilac",
+  forest: "Mineral teal · forest",
 };
 
 function colorLabel(key: string): string {
@@ -74,6 +74,7 @@ export function CategoryManager() {
     const parsed = categorySchema.safeParse(form);
     if (!parsed.success) {
       setErrors(fieldErrors(parsed.error));
+      window.setTimeout(() => focusFirstInvalid(document.querySelector<HTMLElement>("[data-dialog-panel]")), 0);
       return;
     }
     setBusy(true);
@@ -91,7 +92,7 @@ export function CategoryManager() {
         syncState: existing?.syncState ?? "pending",
       };
       await saveCategory(record, session?.displayName);
-      toast("Category saved on this device", "success");
+      toast(`“${parsed.data.name}” saved on this device`, "success");
       setOpen(false);
     } catch {
       toast("The category could not be saved", "error");
@@ -120,9 +121,9 @@ export function CategoryManager() {
   };
 
   return (
-    <section className="panel">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
-        <div>
+    <section className="panel overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4 sm:px-7 sm:py-5">
+        <div className="min-w-0">
           <h2 className="editorial-title text-xl text-ink">Event categories</h2>
           <p className="mt-1 text-xs text-muted">Groups used to organise the annual programme.</p>
         </div>
@@ -140,20 +141,21 @@ export function CategoryManager() {
       ) : (
         <ul className="divide-y divide-line">
           {categories.map((category) => (
-            <li key={category.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
+            <li key={category.id} className="flex flex-wrap items-center gap-3 px-5 py-3 transition-colors hover:bg-surface-muted/50 sm:px-7">
               <span
-                className="h-5 w-5 shrink-0 rounded-md border border-line"
+                className="h-9 w-9 shrink-0 rounded-lg border border-line"
                 style={{ backgroundColor: CATEGORY_COLORS[category.colorKey]?.bg ?? CATEGORY_COLORS.sage!.bg }}
                 aria-hidden="true"
               />
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium text-ink">{category.name}</span>
-                <span className="block truncate text-xs text-faint">
-                  {category.group} · {colorLabel(category.colorKey)}{category.archived ? " · Archived" : ""}
+                <span className="block truncate text-sm font-semibold text-ink">{category.name}</span>
+                <span className="block truncate text-xs text-muted">
+                  {category.group} · {colorLabel(category.colorKey)}
                 </span>
               </span>
+              {category.archived ? <span className="chip bg-surface-subtle text-muted">Archived</span> : null}
               {canManage && category.archived ? (
-                <button type="button" className="btn btn-secondary btn-sm" onClick={() => void restore(category)}>
+                <button type="button" className="btn btn-secondary btn-sm min-h-11" onClick={() => void restore(category)}>
                   <RotateCcw size={14} aria-hidden="true" /> Restore
                 </button>
               ) : null}
@@ -179,25 +181,30 @@ export function CategoryManager() {
           </>
         }
       >
-        <form id="category-form" className="space-y-4" onSubmit={(event) => void save(event)}>
-          <Field label="Name" htmlFor="category-name" error={errors.name} required>
-            <TextInput id="category-name" value={form.name} onChange={(change) => setForm((current) => ({ ...current, name: change.target.value }))} />
-          </Field>
-          <Field label="Group" htmlFor="category-group" error={errors.group} required>
-            <TextInput id="category-group" value={form.group} onChange={(change) => setForm((current) => ({ ...current, group: change.target.value }))} />
-          </Field>
-          <Field label="Colour" htmlFor="category-color" error={errors.colorKey}>
-            <div className="flex items-center gap-2">
-              <span
-                className="h-8 w-8 shrink-0 rounded-md border border-line"
-                style={{ backgroundColor: CATEGORY_COLORS[form.colorKey]?.bg ?? CATEGORY_COLORS.sage!.bg }}
-                aria-hidden="true"
-              />
-              <SelectInput id="category-color" value={form.colorKey} onChange={(change) => setForm((current) => ({ ...current, colorKey: change.target.value }))}>
-                {CATEGORY_COLOR_KEYS.map((key) => <option key={key} value={key}>{colorLabel(key)}</option>)}
-              </SelectInput>
-            </div>
-          </Field>
+        <form id="category-form" className="space-y-5" onSubmit={(event) => void save(event)} noValidate>
+          <div className="space-y-4">
+            <p className="eyebrow">Category details</p>
+            <Field label="Name" htmlFor="category-name" error={errors.name} required>
+              <TextInput id="category-name" value={form.name} onChange={(change) => setForm((current) => ({ ...current, name: change.target.value }))} aria-invalid={Boolean(errors.name)} />
+            </Field>
+            <Field label="Group" htmlFor="category-group" error={errors.group} required>
+              <TextInput id="category-group" value={form.group} onChange={(change) => setForm((current) => ({ ...current, group: change.target.value }))} aria-invalid={Boolean(errors.group)} />
+            </Field>
+          </div>
+          <div className="border-t border-line pt-5">
+            <Field label="Colour" htmlFor="category-color" error={errors.colorKey} hint="Nocturne roles keep every existing colour key intact.">
+              <div className="flex items-center gap-3">
+                <span
+                  className="h-10 w-10 shrink-0 rounded-lg border border-line"
+                  style={{ backgroundColor: CATEGORY_COLORS[form.colorKey]?.bg ?? CATEGORY_COLORS.sage!.bg }}
+                  aria-hidden="true"
+                />
+                <SelectInput id="category-color" value={form.colorKey} onChange={(change) => setForm((current) => ({ ...current, colorKey: change.target.value }))}>
+                  {CATEGORY_COLOR_KEYS.map((key) => <option key={key} value={key}>{colorLabel(key)}</option>)}
+                </SelectInput>
+              </div>
+            </Field>
+          </div>
         </form>
       </Dialog>
     </section>
