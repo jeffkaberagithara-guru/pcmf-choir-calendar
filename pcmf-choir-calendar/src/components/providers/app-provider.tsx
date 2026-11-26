@@ -10,7 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { INITIAL_YEAR } from "@/lib/dates";
+import { DISPLAY_TIMEZONE, INITIAL_YEAR } from "@/lib/dates";
 import { permissionsFor, ROLE_LABELS } from "@/lib/permissions";
 import { initializeLocalData } from "@/lib/offline/repository";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase/client";
@@ -64,8 +64,6 @@ const DEFAULT_SETTINGS: AppSettings = {
 const THEME_MODES: AppSettings["themeMode"][] = ["light", "dark", "system"];
 const DATE_FORMATS: AppSettings["dateFormat"][] = ["dd MMM yyyy", "MMM d, yyyy", "yyyy-MM-dd"];
 const TIME_FORMATS: AppSettings["timeFormat"][] = ["24h", "12h"];
-const WEEK_STARTS: AppSettings["weekStart"][] = [0, 1];
-const TIMEZONES: AppSettings["timezone"][] = ["Africa/Nairobi", "UTC", "Europe/London"];
 const ROLES: Role[] = ["choir_member", "event_coordinator", "calendar_admin", "super_admin"];
 
 const SESSION_KEY = "pcmf-session";
@@ -73,7 +71,7 @@ const SETTINGS_KEY = "pcmf-settings";
 
 const AppContext = createContext<AppContextValue | null>(null);
 
-function sanitizeSettings(value: unknown): AppSettings {
+export function sanitizeSettings(value: unknown): AppSettings {
   const raw = (value && typeof value === "object" ? value : {}) as Partial<AppSettings>;
   const year = Number(raw.initialYear);
   return {
@@ -89,12 +87,8 @@ function sanitizeSettings(value: unknown): AppSettings {
     timeFormat: TIME_FORMATS.includes(raw.timeFormat as AppSettings["timeFormat"])
       ? raw.timeFormat as AppSettings["timeFormat"]
       : DEFAULT_SETTINGS.timeFormat,
-    weekStart: WEEK_STARTS.includes(raw.weekStart as AppSettings["weekStart"])
-      ? raw.weekStart as AppSettings["weekStart"]
-      : DEFAULT_SETTINGS.weekStart,
-    timezone: TIMEZONES.includes(raw.timezone as AppSettings["timezone"])
-      ? raw.timezone as AppSettings["timezone"]
-      : DEFAULT_SETTINGS.timezone,
+    weekStart: DEFAULT_SETTINGS.weekStart,
+    timezone: DISPLAY_TIMEZONE,
   };
 }
 
@@ -145,8 +139,8 @@ function authError(error: unknown, fallbackMessage: string, fallbackCode: string
 export function AppProvider({ children }: { children: ReactNode }) {
   const [initialized, setInitialized] = useState(false);
   const [authLoading, setAuthLoading] = useState(isSupabaseConfigured);
-  const [session, setSession] = useState<LocalSession | null>(readStoredSession);
-  const [settings, setSettings] = useState<AppSettings>(readStoredSettings);
+  const [session, setSession] = useState<LocalSession | null>(null);
+  const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [systemDark, setSystemDark] = useState(false);
   const [online, setOnline] = useState(true);
   const [sync, setSync] = useState<SyncStateSnapshot>({
@@ -155,6 +149,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   });
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [quickAdd, setQuickAdd] = useState<{ open: boolean; date: string | null }>({ open: false, date: null });
+
+  useEffect(() => {
+    setSettings(readStoredSettings());
+    setSession(readStoredSession());
+  }, []);
 
   const toast = useCallback((message: string, kind: Toast["kind"] = "info") => {
     const id = newId();
