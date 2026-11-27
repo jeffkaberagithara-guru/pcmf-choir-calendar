@@ -229,4 +229,33 @@ describe("repository regressions", () => {
     expect(operations.find((operation) => operation.entityId === "gone")?.op).toBe("delete");
     expect(operations.find((operation) => operation.entityId === "live")?.op).toBe("upsert");
   });
+
+  it("drops attachments with unsafe links during import", async () => {
+    const backup = {
+      app: "pcmf-choir-calendar",
+      version: 1,
+      exportedAt: "2026-01-01T00:00:00Z",
+      data: {
+        events: [event({
+          id: "with-attachments",
+          attachments: [
+            { id: "safe", name: "notes.txt", mimeType: "text/plain", size: 4, dataUrl: " data:text/plain,test " },
+            { id: "unsafe", name: "bad.html", mimeType: "text/html", size: 10, dataUrl: "data:text/html,<script>alert(1)</script>" },
+          ],
+        })],
+        categories: [],
+        followups: [],
+        responsibilities: [],
+        announcements: [],
+        audit: [],
+        settings: [],
+        preferences: { settings: null, session: null },
+      },
+    };
+
+    await importLocalData(JSON.stringify(backup));
+
+    const restored = stores.events.rows.get("with-attachments") as unknown as ChoirEvent;
+    expect(restored.attachments.map((attachment) => attachment.id)).toEqual(["safe"]);
+  });
 });

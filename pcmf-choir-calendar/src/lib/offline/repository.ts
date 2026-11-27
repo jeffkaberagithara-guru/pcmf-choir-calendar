@@ -1,3 +1,4 @@
+import { safeAttachmentHref } from "@/lib/attachments";
 import { addDaysToKey, differenceInCalendarDays, isValidDateKey, remainingOccurrenceCount } from "@/lib/dates";
 import { DEFAULT_CATEGORIES } from "@/lib/categories";
 import { db, type SettingRecord } from "@/lib/offline/db";
@@ -616,7 +617,13 @@ export async function importLocalData(json: string): Promise<void> {
     remoteVersion: record.remoteVersion ?? null,
   }));
 
-  const events = restore(parsed.data.events);
+  const events = restore(parsed.data.events).map((event) => ({
+    ...event,
+    attachments: (event.attachments ?? []).filter((attachment) => {
+      const href = attachment.dataUrl ?? attachment.url;
+      return Boolean(href && safeAttachmentHref(href) === href.trim());
+    }),
+  }));
   const categories = restore(parsed.data.categories);
   const followups = restore(parsed.data.followups);
   const responsibilities = restore(parsed.data.responsibilities);

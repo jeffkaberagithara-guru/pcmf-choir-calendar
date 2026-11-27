@@ -37,6 +37,8 @@ describe("attachment links", () => {
 
   it("rejects dangerous or empty links", () => {
     expect(safeAttachmentHref("javascript:alert(1)")).toBeNull();
+    expect(safeAttachmentHref("data:text/html,<script>alert(1)</script>")).toBeNull();
+    expect(safeAttachmentHref("data:image/svg+xml;base64,AAAA")).toBeNull();
     expect(safeAttachmentHref(undefined)).toBeNull();
   });
 });
