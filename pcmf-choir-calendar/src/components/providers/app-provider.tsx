@@ -313,13 +313,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     document.documentElement.dataset.theme = resolvedTheme;
-    let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
-    if (!meta) {
-      meta = document.createElement("meta");
+    const content = resolvedTheme === "dark" ? "#151820" : "#2B2233";
+    const metas = document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]');
+    if (metas.length === 0) {
+      const meta = document.createElement("meta");
       meta.name = "theme-color";
+      meta.content = content;
       document.head.appendChild(meta);
+      return;
     }
-    meta.content = resolvedTheme === "dark" ? "#151820" : "#2B2233";
+    metas.forEach((meta) => { meta.content = content; });
   }, [resolvedTheme]);
 
   useEffect(() => {
