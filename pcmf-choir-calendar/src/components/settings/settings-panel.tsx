@@ -127,7 +127,7 @@ function AccountRow({
   profile: ProfileRow;
   onOptimistic: (profile: ProfileRow) => void;
   onSaved: () => void;
-  onSelfSaved?: () => void;
+  onSelfSaved?: (role: Role, displayName: string) => void;
   reauthRequired: boolean;
   toast: (message: string, kind?: "success" | "error" | "info") => void;
 }) {
@@ -162,7 +162,7 @@ function AccountRow({
       if (error) throw error;
       onSaved();
       if (onSelfSaved) {
-        onSelfSaved();
+                        onSelfSaved(role, displayName);
         if (reauthRequired) setNotice("Saved. Sign out and back in to refresh your permissions.");
       }
       toast("Account updated", "success");
@@ -451,7 +451,9 @@ export function SettingsPanel() {
                       profile={profile}
                       toast={toast}
                       reauthRequired={isSelf && session?.mode === "supabase"}
-                      onSelfSaved={isSelf ? () => { if (session?.mode === "local") reloadLocalPreferences(); } : undefined}
+                      onSelfSaved={isSelf ? (role, displayName) => {
+                        if (session?.mode === "local") setLocalSession(role, displayName);
+                      } : undefined}
                       onSaved={() => void loadProfiles()}
                       onOptimistic={(next) => setProfiles((current) => current.map((item) => item.id === next.id ? next : item))}
                     />
