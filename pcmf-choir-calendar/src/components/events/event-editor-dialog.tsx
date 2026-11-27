@@ -93,6 +93,9 @@ export function EventEditorDialog({ event, occurrenceDate, open, onClose, onSave
   eventRef.current = event;
 
   const recurrenceDisabled = canScope && scope === "this";
+  const futureScope = canScope && scope === "future";
+  const originalCountText = event.recurrence.count ? String(event.recurrence.count) : "";
+  const countUnchangedForFuture = futureScope && (form.recurrenceCount || "") === originalCountText;
 
   useEffect(() => {
     if (!open) return;
@@ -181,7 +184,7 @@ export function EventEditorDialog({ event, occurrenceDate, open, onClose, onSave
             interval: Math.max(1, Number(form.interval) || 1),
             weekdays: form.weekdays,
             endDate: form.recurrenceEndDate || null,
-            count: form.recurrenceCount ? Math.max(1, Number(form.recurrenceCount)) : null,
+                      count: countUnchangedForFuture ? null : form.recurrenceCount ? Math.max(1, Number(form.recurrenceCount)) : null,
           },
           assignedPeople: form.people.split(",").map((value) => value.trim()).filter(Boolean),
           attachments: form.attachments,
@@ -357,7 +360,7 @@ export function EventEditorDialog({ event, occurrenceDate, open, onClose, onSave
                   <Field label="Repeat until" htmlFor="edit-recurrence-end" error={errors.recurrenceEndDate} hint="Leave blank for no end date.">
                     <TextInput id="edit-recurrence-end" type="date" value={form.recurrenceEndDate} disabled={recurrenceDisabled} onChange={(change) => set("recurrenceEndDate", change.target.value)} aria-invalid={Boolean(errors.recurrenceEndDate)} />
                   </Field>
-                  <Field label="Number of occurrences" htmlFor="edit-recurrence-count" error={errors.recurrenceCount} hint="Leave blank for no limit.">
+                  <Field label={futureScope ? "Occurrences from here" : "Number of occurrences"} htmlFor="edit-recurrence-count" error={errors.recurrenceCount} hint={futureScope ? "Leave as-is to keep the remaining occurrences." : "Leave blank for no limit."}>
                     <TextInput id="edit-recurrence-count" type="number" min={1} max={500} value={form.recurrenceCount} disabled={recurrenceDisabled} onChange={(change) => set("recurrenceCount", change.target.value)} aria-invalid={Boolean(errors.recurrenceCount)} />
                   </Field>
                 </div>
