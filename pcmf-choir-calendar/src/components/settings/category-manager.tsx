@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { useApp } from "@/components/providers/app-provider";
@@ -51,6 +51,7 @@ export function CategoryManager() {
   const [form, setForm] = useState<FormState>({ name: "", group: "Choir Activities", colorKey: "sage" });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const saveLock = useRef(false);
 
   const canManage = permissions.canManageCategories;
 
@@ -70,34 +71,39 @@ export function CategoryManager() {
 
   const save = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (busy) return;
-    const parsed = categorySchema.safeParse(form);
-    if (!parsed.success) {
-      setErrors(fieldErrors(parsed.error));
-      window.setTimeout(() => focusFirstInvalid(document.querySelector<HTMLElement>("[data-dialog-panel]")), 0);
-      return;
-    }
-    setBusy(true);
+    if (busy || saveLock.current) return;
+    saveLock.current = true;
     try {
-      const existing = editingId ? categories.find((item) => item.id === editingId) : undefined;
-      const record: EventCategory = {
-        id: existing?.id ?? newId(),
-        name: parsed.data.name,
-        group: parsed.data.group,
-        colorKey: parsed.data.colorKey,
-        order: existing?.order ?? categories.length + 1,
-        archived: existing?.archived ?? false,
-        version: existing?.version ?? 1,
-        remoteVersion: existing?.remoteVersion ?? null,
-        syncState: existing?.syncState ?? "pending",
-      };
-      await saveCategory(record, session?.displayName);
-      toast(`“${parsed.data.name}” saved on this device`, "success");
-      setOpen(false);
-    } catch {
-      toast("The category could not be saved", "error");
+      const parsed = categorySchema.safeParse(form);
+      if (!parsed.success) {
+        setErrors(fieldErrors(parsed.error));
+        window.setTimeout(() => focusFirstInvalid(document.querySelector<HTMLElement>("[data-dialog-panel]")), 0);
+        return;
+      }
+      setBusy(true);
+      try {
+        const existing = editingId ? categories.find((item) => item.id === editingId) : undefined;
+        const record: EventCategory = {
+          id: existing?.id ?? newId(),
+          name: parsed.data.name,
+          group: parsed.data.group,
+          colorKey: parsed.data.colorKey,
+          order: existing?.order ?? categories.length + 1,
+          archived: existing?.archived ?? false,
+          version: existing?.version ?? 1,
+          remoteVersion: existing?.remoteVersion ?? null,
+          syncState: existing?.syncState ?? "pending",
+        };
+        await saveCategory(record, session?.displayName);
+        toast(`“${parsed.data.name}” saved on this device`, "success");
+        setOpen(false);
+      } catch {
+        toast("The category could not be saved", "error");
+      } finally {
+        setBusy(false);
+      }
     } finally {
-      setBusy(false);
+      saveLock.current = false;
     }
   };
 

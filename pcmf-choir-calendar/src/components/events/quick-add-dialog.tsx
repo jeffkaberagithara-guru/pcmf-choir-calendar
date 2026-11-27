@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { ChevronDown, Paperclip, Plus, Save, Trash2 } from "lucide-react";
 import { useApp } from "@/components/providers/app-provider";
 import { useCategories } from "@/hooks/use-choir-data";
@@ -95,11 +95,13 @@ export function QuickAddDialog() {
     setErrors((current) => ({ ...current, [key]: "" }));
   };
 
-  const handleFiles = async (files: FileList | null) => {
-    if (!files) return;
+  const handleFiles = async (event: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.currentTarget.files ?? []);
+    event.currentTarget.value = "";
+    if (files.length === 0) return;
     setAttachmentError("");
     const additions: Attachment[] = [];
-    for (const file of Array.from(files)) {
+    for (const file of files) {
       const error = validateAttachment(file);
       if (error) {
         setAttachmentError(error);
@@ -313,10 +315,10 @@ export function QuickAddDialog() {
               ) : null}
 
               <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Repeat until" htmlFor="event-recurrence-end" error={errors.recurrenceEndDate}>
+                <Field label="Repeat until" htmlFor="event-recurrence-end" error={errors.recurrenceEndDate} hint="Leave blank for no end date.">
                   <TextInput id="event-recurrence-end" type="date" value={form.recurrenceEndDate} onChange={(event) => set("recurrenceEndDate", event.target.value)} aria-invalid={Boolean(errors.recurrenceEndDate)} />
                 </Field>
-                <Field label="Number of occurrences" htmlFor="event-recurrence-count" error={errors.recurrenceCount}>
+                <Field label="Number of occurrences" htmlFor="event-recurrence-count" error={errors.recurrenceCount} hint="Leave blank for no limit.">
                   <TextInput id="event-recurrence-count" type="number" min={1} max={500} value={form.recurrenceCount} onChange={(event) => set("recurrenceCount", event.target.value)} aria-invalid={Boolean(errors.recurrenceCount)} />
                 </Field>
               </div>
@@ -345,9 +347,9 @@ export function QuickAddDialog() {
 
               <div className="border-t border-line pt-5">
                 <p className="field-label">Attachments (max 2 MB each)</p>
-                <label className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-line-strong bg-note px-3 py-2.5 text-sm font-medium text-muted transition-colors hover:border-accent hover:text-ink">
+                <label className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-line-strong bg-note px-3 py-2.5 text-sm font-medium text-muted transition-colors hover:border-accent hover:text-ink focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--focus)]">
                   <Paperclip size={16} aria-hidden="true" /> Choose files
-                  <input type="file" multiple className="sr-only" onChange={(event) => void handleFiles(event.target.files)} />
+                  <input type="file" multiple className="sr-only" onChange={(event) => void handleFiles(event)} />
                 </label>
                 {attachmentError ? <p className="mt-1.5 text-xs font-medium text-critical" role="alert">{attachmentError}</p> : null}
                 {form.attachments.length > 0 ? (
@@ -368,7 +370,7 @@ export function QuickAddDialog() {
           ) : null}
         </div>
 
-        <button type="submit" className="sr-only">Save event</button>
+        <button type="submit" className="sr-only" tabIndex={-1} aria-hidden="true">Save event</button>
       </form>
     </Dialog>
   );

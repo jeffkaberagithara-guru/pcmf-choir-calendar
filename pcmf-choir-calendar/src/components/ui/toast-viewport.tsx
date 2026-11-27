@@ -30,7 +30,7 @@ export function ToastViewport() {
             <p className="flex-1 text-sm leading-snug text-ink">{toast.message}</p>
             <button
               type="button"
-              className="btn-icon h-11 w-11 shrink-0 sm:h-9 sm:w-9"
+              className="btn-icon h-11 w-11 shrink-0"
               onClick={() => dismissToast(toast.id)}
               aria-label="Dismiss notification"
             >

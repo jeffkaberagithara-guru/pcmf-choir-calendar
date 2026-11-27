@@ -120,16 +120,21 @@ function AccountRow({
   profile,
   onOptimistic,
   onSaved,
+  onSelfSaved,
+  reauthRequired,
   toast,
 }: {
   profile: ProfileRow;
   onOptimistic: (profile: ProfileRow) => void;
   onSaved: () => void;
+  onSelfSaved?: () => void;
+  reauthRequired: boolean;
   toast: (message: string, kind?: "success" | "error" | "info") => void;
 }) {
   const [role, setRole] = useState<Role>(profile.role);
   const [name, setName] = useState(profile.display_name);
   const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState("");
 
   useEffect(() => {
     setRole(profile.role);
@@ -144,6 +149,8 @@ function AccountRow({
       return;
     }
     setSaving(true);
+    setNotice("");
+    const original = { ...profile };
     const displayName = name.trim() || profile.display_name;
     onOptimistic({ ...profile, role, display_name: displayName, updated_at: new Date().toISOString() });
     try {
@@ -154,8 +161,13 @@ function AccountRow({
       });
       if (error) throw error;
       onSaved();
+      if (onSelfSaved) {
+        onSelfSaved();
+        if (reauthRequired) setNotice("Saved. Sign out and back in to refresh your permissions.");
+      }
       toast("Account updated", "success");
     } catch (error) {
+      onOptimistic(original);
       toast(error instanceof Error ? error.message : "The account could not be updated", "error");
     } finally {
       setSaving(false);
@@ -185,6 +197,7 @@ function AccountRow({
       <span className="text-[11px] text-faint sm:col-span-4">
         Updated {new Date(profile.updated_at).toLocaleString()}
       </span>
+      {notice ? <span className="text-[11px] text-caution-text sm:col-span-4" role="status">{notice}</span> : null}
     </li>
   );
 }
@@ -428,15 +441,22 @@ export function SettingsPanel() {
               <p className="p-5 text-sm text-muted">No shared accounts yet.</p>
             ) : (
               <ul>
-                {profiles.map((profile) => (
-                  <AccountRow
-                    key={profile.id}
-                    profile={profile}
-                    toast={toast}
-                    onSaved={() => void loadProfiles()}
-                    onOptimistic={(next) => setProfiles((current) => current.map((item) => item.id === next.id ? next : item))}
-                  />
-                ))}
+                {profiles.map((profile) => {
+                  const isSelf = session?.mode === "supabase"
+                    ? profile.id === session?.userId
+                    : Boolean(session) && (profile.id === session?.userId || profile.display_name === session?.displayName);
+                  return (
+                    <AccountRow
+                      key={profile.id}
+                      profile={profile}
+                      toast={toast}
+                      reauthRequired={isSelf && session?.mode === "supabase"}
+                      onSelfSaved={isSelf ? () => { if (session?.mode === "local") reloadLocalPreferences(); } : undefined}
+                      onSaved={() => void loadProfiles()}
+                      onOptimistic={(next) => setProfiles((current) => current.map((item) => item.id === next.id ? next : item))}
+                    />
+                  );
+                })}
               </ul>
             )}
           </section>
@@ -484,7 +504,10 @@ export function SettingsPanel() {
                 aria-label="Restore backup file"
                 onChange={(change) => {
                   const file = change.target.files?.[0];
-                  if (file) void importData(file);
+                  if (file) {
+                    change.target.value = "";
+                    void importData(file);
+                  }
                 }}
               />
             </div>

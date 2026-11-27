@@ -15,12 +15,33 @@ import { cn } from "@/lib/utils";
 import { visibleEvents } from "@/lib/visibility";
 import {
   allEventsRange, expandOccurrences, formatDisplayDate, formatTime,
-  MAX_YEAR, MIN_YEAR, MONTH_NAMES, occurrenceEndDate, todayKey,
+  MAX_YEAR, MIN_YEAR, MONTH_NAMES, occurrenceEndDate, occurrenceSlotDate, todayKey,
 } from "@/lib/dates";
 import type { EventOccurrence, EventStatus } from "@/types";
 
 type Period = "all" | "upcoming" | "past";
 type DirectoryView = Period | "completed" | "cancelled";
+
+interface RegistryFilters {
+  query: string;
+  status: EventStatus | "all";
+  categoryId: string;
+  year: string;
+  period: Period;
+}
+
+function occurrenceHref(occurrence: EventOccurrence, filters: RegistryFilters): string {
+  const params = new URLSearchParams({
+    date: occurrenceSlotDate(occurrence.occurrenceId, occurrence.date),
+    from: "events",
+  });
+  if (filters.query.trim()) params.set("q", filters.query.trim());
+  if (filters.status !== "all") params.set("status", filters.status);
+  if (filters.categoryId !== "all") params.set("category", filters.categoryId);
+  if (filters.year !== "all") params.set("year", filters.year);
+  if (filters.period !== "all") params.set("period", filters.period);
+  return `/events/${occurrence.event.id}?${params.toString()}`;
+}
 
 const DIRECTORY_VIEWS: { value: DirectoryView; label: string }[] = [
   { value: "all", label: "All events" },
@@ -31,7 +52,7 @@ const DIRECTORY_VIEWS: { value: DirectoryView; label: string }[] = [
 ];
 
 export function EventsRegistry() {
-  const { permissions, settings, openQuickAdd, toast } = useApp();
+  const { permissions, settings, initialized, openQuickAdd, toast } = useApp();
   const allEvents = useEvents();
   const events = useMemo(
     () => visibleEvents(allEvents, permissions.canViewPrivate),
@@ -43,6 +64,20 @@ export function EventsRegistry() {
   const [categoryId, setCategoryId] = useState("all");
   const [year, setYear] = useState<string>("all");
   const [period, setPeriod] = useState<Period>("all");
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const nextQuery = params.get("q");
+    if (nextQuery !== null) setQuery(nextQuery);
+    const nextStatus = params.get("status");
+    if (nextStatus && EVENT_STATUSES.includes(nextStatus as EventStatus)) setStatus(nextStatus as EventStatus);
+    const nextCategory = params.get("category");
+    if (nextCategory) setCategoryId(nextCategory);
+    const nextYear = params.get("year");
+    if (nextYear) setYear(nextYear);
+    const nextPeriod = params.get("period");
+    if (nextPeriod === "upcoming" || nextPeriod === "past") setPeriod(nextPeriod);
+  }, []);
 
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("focus") !== "search") return;
@@ -243,7 +278,9 @@ export function EventsRegistry() {
         ) : null}
       </div>
 
-      {filtered.length === 0 ? (
+      {!initialized ? (
+        <div className="panel p-5 text-sm text-muted" role="status">Loading events…</div>
+      ) : filtered.length === 0 ? (
         <div className="panel">
           <EmptyState
             title={events.length === 0 ? "The programme is blank" : "No matching events"}
@@ -276,7 +313,7 @@ export function EventsRegistry() {
                     return (
                       <li key={occurrence.occurrenceId}>
                         <Link
-                          href={`/events/${occurrence.event.id}?date=${occurrence.date}`}
+                          href={occurrenceHref(occurrence, { query, status, categoryId, year, period })}
                           className="group flex min-h-[76px] flex-wrap items-center gap-x-4 gap-y-2 px-4 py-4 transition-colors hover:bg-surface-muted/60 sm:flex-nowrap"
                         >
                           <span className="flex w-14 shrink-0 flex-col items-center">

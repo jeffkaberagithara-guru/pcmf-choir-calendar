@@ -20,6 +20,7 @@ import { safeAttachmentHref } from "@/lib/attachments";
 import { categoryColor } from "@/lib/categories";
 import {
   eventDateRange, expandOccurrences, formatDisplayDate, formatTime, isValidDateKey, occurrenceEndDate,
+  occurrenceSlotDate,
 } from "@/lib/dates";
 import {
   deleteEvent, duplicateEvent, setEventStatus, type EditScope,
@@ -33,9 +34,10 @@ import type { EventStatus } from "@/types";
 interface Props {
   id: string;
   occurrenceDate: string | null;
+  backHref?: string;
 }
 
-export function EventDetail({ id, occurrenceDate }: Props) {
+export function EventDetail({ id, occurrenceDate, backHref = "/events" }: Props) {
   const router = useRouter();
   const { permissions, settings, session, toast } = useApp();
   const events = useEvents();
@@ -51,10 +53,16 @@ export function EventDetail({ id, occurrenceDate }: Props) {
   const [busy, setBusy] = useState(false);
 
   const event = events.find((item) => item.id === id);
-  const validOccurrenceDate = useMemo(() => {
-    if (!event || !occurrenceDate || !isValidDateKey(occurrenceDate)) return null;
+  const { validOccurrenceDate, slotDate } = useMemo(() => {
+    if (!event || !occurrenceDate || !isValidDateKey(occurrenceDate)) {
+      return { validOccurrenceDate: null, slotDate: event?.startDate ?? "" };
+    }
     const matches = expandOccurrences([event], occurrenceDate, occurrenceDate, { includeMultiDayDates: true });
-    return matches.some((item) => item.date === occurrenceDate) ? occurrenceDate : null;
+    const match = matches.find((item) => item.date === occurrenceDate);
+    return {
+      validOccurrenceDate: match ? occurrenceDate : null,
+      slotDate: match ? occurrenceSlotDate(match.occurrenceId, occurrenceDate) : event.startDate,
+    };
   }, [event, occurrenceDate]);
 
   if (!event) {
@@ -63,7 +71,7 @@ export function EventDetail({ id, occurrenceDate }: Props) {
         <EmptyState
           title="Event not found"
           description="This event may have been removed from this device, or the link may be outdated."
-          action={<Link href="/events" className="btn btn-primary btn-sm">Back to events</Link>}
+          action={<Link href={backHref} className="btn btn-primary btn-sm">Back to events</Link>}
         />
       </div>
     );
@@ -93,7 +101,7 @@ export function EventDetail({ id, occurrenceDate }: Props) {
   const changeStatus = async () => {
     setBusy(true);
     try {
-      await setEventStatus(event.id, nextStatus, canScope ? statusScope : "all", canScope ? validOccurrenceDate : null, session?.displayName);
+      await setEventStatus(event.id, nextStatus, canScope ? statusScope : "all", canScope && statusScope !== "all" ? slotDate : null, session?.displayName);
       toast("Status updated", "success");
       setStatusOpen(false);
     } catch {
@@ -106,9 +114,9 @@ export function EventDetail({ id, occurrenceDate }: Props) {
   const remove = async () => {
     setBusy(true);
     try {
-      await deleteEvent(event.id, canScope ? deleteScope : "all", canScope ? validOccurrenceDate : null, session?.displayName);
+      await deleteEvent(event.id, canScope ? deleteScope : "all", canScope && deleteScope !== "all" ? slotDate : null, session?.displayName);
       toast("Event deleted", "success");
-      router.push("/events");
+      router.push(backHref);
     } catch {
       toast("The event could not be deleted", "error");
     } finally {
@@ -120,7 +128,7 @@ export function EventDetail({ id, occurrenceDate }: Props) {
     if (busy) return;
     setBusy(true);
     try {
-      const created = await duplicateEvent(event.id, validOccurrenceDate, session?.displayName);
+      const created = await duplicateEvent(event.id, validOccurrenceDate ? slotDate : null, session?.displayName);
       if (created) {
         toast("Event duplicated", "success");
         router.push(`/events/${created.id}`);
@@ -136,7 +144,7 @@ export function EventDetail({ id, occurrenceDate }: Props) {
 
   return (
     <>
-      <Link href="/events" className="mb-5 inline-flex items-center gap-2 text-sm text-muted hover:text-accent-text">
+      <Link href={backHref} className="mb-5 inline-flex items-center gap-2 text-sm text-muted hover:text-accent-text">
         <ArrowLeft size={16} aria-hidden="true" /> All events
       </Link>
 
@@ -288,11 +296,11 @@ export function EventDetail({ id, occurrenceDate }: Props) {
           <section className="panel p-5">
             <p className="eyebrow">At a glance</p>
             <dl className="mt-4 space-y-3 text-xs">
-              <div className="flex justify-between gap-3 border-b border-line pb-3"><dt className="text-muted">Category</dt><dd className="text-right font-semibold text-ink">{category?.name ?? "Uncategorised"}</dd></div>
-              <div className="flex justify-between gap-3 border-b border-line pb-3"><dt className="text-muted">Group</dt><dd className="text-right font-semibold text-ink">{category?.group ?? "—"}</dd></div>
-              <div className="flex justify-between gap-3 border-b border-line pb-3"><dt className="text-muted">Visibility</dt><dd className="text-right font-semibold text-ink">{event.visibility === "private" ? "Organisers only" : "All members"}</dd></div>
-              <div className="flex justify-between gap-3 border-b border-line pb-3"><dt className="text-muted">Last updated</dt><dd className="text-right font-semibold text-ink">{formatDisplayDate(event.updatedAt.slice(0, 10), settings.dateFormat)}</dd></div>
-              <div className="flex justify-between gap-3"><dt className="text-muted">Sync state</dt><dd className="text-right font-semibold capitalize text-ink">{event.syncState}</dd></div>
+              <div className="flex justify-between gap-3 border-b border-line pb-3"><dt className="text-muted">Category</dt><dd className="min-w-0 break-words text-right font-semibold text-ink">{category?.name ?? "Uncategorised"}</dd></div>
+              <div className="flex justify-between gap-3 border-b border-line pb-3"><dt className="text-muted">Group</dt><dd className="min-w-0 break-words text-right font-semibold text-ink">{category?.group ?? "—"}</dd></div>
+              <div className="flex justify-between gap-3 border-b border-line pb-3"><dt className="text-muted">Visibility</dt><dd className="min-w-0 break-words text-right font-semibold text-ink">{event.visibility === "private" ? "Organisers only" : "All members"}</dd></div>
+              <div className="flex justify-between gap-3 border-b border-line pb-3"><dt className="text-muted">Last updated</dt><dd className="min-w-0 break-words text-right font-semibold text-ink">{formatDisplayDate(event.updatedAt.slice(0, 10), settings.dateFormat)}</dd></div>
+              <div className="flex justify-between gap-3"><dt className="text-muted">Sync state</dt><dd className="min-w-0 break-words text-right font-semibold capitalize text-ink">{event.syncState}</dd></div>
             </dl>
           </section>
 
@@ -305,7 +313,7 @@ export function EventDetail({ id, occurrenceDate }: Props) {
         </aside>
       </div>
 
-      <EventEditorDialog event={event} occurrenceDate={validOccurrenceDate} open={editing} onClose={() => setEditing(false)} />
+      <EventEditorDialog event={event} occurrenceDate={validOccurrenceDate ? slotDate : null} open={editing} onClose={() => setEditing(false)} />
 
       <Dialog
         open={statusOpen}

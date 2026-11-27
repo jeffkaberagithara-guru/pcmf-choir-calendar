@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   CalendarClock, ChevronDown, LayoutGrid, List, ListFilter, Pencil, Plus, Search, Trash2,
@@ -76,6 +76,9 @@ export function TaskManager({ entity, eventFilter }: Props) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState<{ id: string; title: string } | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const saveLock = useRef(false);
+  const deleteLock = useRef(false);
 
   useEffect(() => {
     setEventId(eventFilter ?? "all");
@@ -134,54 +137,59 @@ export function TaskManager({ entity, eventFilter }: Props) {
   };
 
   const save = async () => {
-    if (busy) return;
-    const values = {
-      title: form.title,
-      eventId: form.eventId || null,
-      dueDate: form.dueDate || null,
-      priority: form.priority,
-      status: form.status,
-      notes: form.notes,
-    };
-    const parsed = isFollowUp
-      ? followUpSchema.safeParse({ ...values, assignee: form.person })
-      : responsibilitySchema.safeParse({ ...values, person: form.person, description: form.description });
-    if (!parsed.success) {
-      setErrors(fieldErrors(parsed.error));
-      window.setTimeout(() => focusFirstInvalid(document.querySelector<HTMLElement>("[data-dialog-panel]")), 0);
-      return;
-    }
-    const data = parsed.data;
-    setBusy(true);
+    if (busy || saveLock.current) return;
+    saveLock.current = true;
     try {
-      if (isFollowUp) {
-        await saveFollowUp({
-          title: data.title,
-          eventId: data.eventId,
-          assignee: "assignee" in data ? data.assignee : "",
-          dueDate: data.dueDate,
-          priority: data.priority as Priority,
-          status: data.status as TaskStatus,
-          notes: data.notes,
-        }, editingId ?? undefined, session?.displayName);
-      } else {
-        await saveResponsibility({
-          title: data.title,
-          eventId: data.eventId,
-          person: "person" in data && typeof data.person === "string" ? data.person : "",
-          description: "description" in data && typeof data.description === "string" ? data.description : "",
-          dueDate: data.dueDate,
-          priority: data.priority as Priority,
-          status: data.status as TaskStatus,
-          notes: data.notes,
-        }, editingId ?? undefined, session?.displayName);
+      const values = {
+        title: form.title,
+        eventId: form.eventId || null,
+        dueDate: form.dueDate || null,
+        priority: form.priority,
+        status: form.status,
+        notes: form.notes,
+      };
+      const parsed = isFollowUp
+        ? followUpSchema.safeParse({ ...values, assignee: form.person })
+        : responsibilitySchema.safeParse({ ...values, person: form.person, description: form.description });
+      if (!parsed.success) {
+        setErrors(fieldErrors(parsed.error));
+        window.setTimeout(() => focusFirstInvalid(document.querySelector<HTMLElement>("[data-dialog-panel]")), 0);
+        return;
       }
-      toast(editingId ? "Task updated on this device" : "Task saved on this device", "success");
-      setFormOpen(false);
-    } catch {
-      toast("The task could not be saved", "error");
+      const data = parsed.data;
+      setBusy(true);
+      try {
+        if (isFollowUp) {
+          await saveFollowUp({
+            title: data.title,
+            eventId: data.eventId,
+            assignee: "assignee" in data ? data.assignee : "",
+            dueDate: data.dueDate,
+            priority: data.priority as Priority,
+            status: data.status as TaskStatus,
+            notes: data.notes,
+          }, editingId ?? undefined, session?.displayName);
+        } else {
+          await saveResponsibility({
+            title: data.title,
+            eventId: data.eventId,
+            person: "person" in data && typeof data.person === "string" ? data.person : "",
+            description: "description" in data && typeof data.description === "string" ? data.description : "",
+            dueDate: data.dueDate,
+            priority: data.priority as Priority,
+            status: data.status as TaskStatus,
+            notes: data.notes,
+          }, editingId ?? undefined, session?.displayName);
+        }
+        toast(editingId ? "Task updated on this device" : "Task saved on this device", "success");
+        setFormOpen(false);
+      } catch {
+        toast("The task could not be saved", "error");
+      } finally {
+        setBusy(false);
+      }
     } finally {
-      setBusy(false);
+      saveLock.current = false;
     }
   };
 
@@ -204,10 +212,17 @@ export function TaskManager({ entity, eventFilter }: Props) {
   };
 
   const confirmDelete = async () => {
-    if (!deleting) return;
+    if (!deleting || deleteLock.current) return;
     const id = deleting.id;
+    deleteLock.current = true;
+    setDeleteBusy(true);
     setDeleting(null);
-    await remove(id);
+    try {
+      await remove(id);
+    } finally {
+      deleteLock.current = false;
+      setDeleteBusy(false);
+    }
   };
 
   const label = isFollowUp ? "Follow-ups" : "Responsibilities";
@@ -491,8 +506,8 @@ export function TaskManager({ entity, eventFilter }: Props) {
         description={deleting ? `“${deleting.title}” will be removed from this device.` : undefined}
         footer={
           <>
-            <button type="button" className="btn btn-ghost" onClick={() => setDeleting(null)}>Cancel</button>
-            <button type="button" className="btn btn-danger" onClick={() => void confirmDelete()}>Delete task</button>
+            <button type="button" className="btn btn-ghost" disabled={deleteBusy} onClick={() => setDeleting(null)}>Cancel</button>
+            <button type="button" className="btn btn-danger" disabled={deleteBusy} onClick={() => void confirmDelete()}>{deleteBusy ? "Deleting…" : "Delete task"}</button>
           </>
         }
       >
