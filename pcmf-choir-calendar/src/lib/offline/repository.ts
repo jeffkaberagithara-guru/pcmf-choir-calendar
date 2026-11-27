@@ -126,6 +126,10 @@ async function enqueue(
     .equals(entityId)
     .filter((item) => item.entity === entity)
     .first();
+  const queuedTime = queued ? Date.parse(queued.createdAt) : Number.NaN;
+  const createdAt = Number.isFinite(queuedTime)
+    ? new Date(Math.max(Date.now(), queuedTime + 1)).toISOString()
+    : now();
   if (queued) {
     await db.syncOperations.delete(queued.id);
     baseVersion = queued.baseVersion;
@@ -138,7 +142,7 @@ async function enqueue(
     payload,
     baseVersion,
     deviceId: getDeviceId(),
-    createdAt: now(),
+    createdAt,
     attempts: 0,
     lastError: null,
   });
@@ -281,8 +285,9 @@ export async function updateEvent(
     const span = Math.max(0, differenceInCalendarDays(event.startDate, event.endDate || event.startDate));
     const recurrence: Recurrence = {
       ...draft.recurrence,
-      endDate: draft.recurrence.frequency === "none" ? null : (event.recurrence.endDate ?? draft.recurrence.endDate),
-      count: draft.recurrence.frequency === "none" ? null : (remaining ?? draft.recurrence.count),
+      endDate: draft.recurrence.frequency === "none" ? null : draft.recurrence.endDate,
+      count: draft.recurrence.frequency === "none" ? null
+        : (draft.recurrence.count ?? (draft.recurrence.endDate ? null : remaining)),
     };
     const continuation = nextVersion({
       ...baseEvent(draft),
@@ -331,7 +336,6 @@ export async function setEventStatus(
     internalNotes: event.internalNotes,
   };
   await updateEvent(id, draft, scope, occurrenceDate, actor);
-  await audit("status", "event", event.id, actor);
 }
 
 export async function duplicateEvent(
@@ -383,11 +387,17 @@ export async function deleteEvent(
     });
     return;
   }
-  const tombstone = nextVersion({ ...event, deletedAt: now() });
+  const series = event.seriesId
+    ? await db.events.where("seriesId").equals(event.seriesId).toArray()
+    : [];
+  const targets = series.length > 0 ? series : [event];
   await db.transaction("rw", db.events, db.syncOperations, db.audit, async () => {
-    await db.events.put(tombstone);
-    await enqueue("events", tombstone.id, "delete", tombstone, tombstone.remoteVersion ?? 0);
-    await audit("delete", "event", tombstone.id, actor);
+    for (const target of targets) {
+      const tombstone = nextVersion({ ...target, deletedAt: now() });
+      await db.events.put(tombstone);
+      await enqueue("events", tombstone.id, "delete", tombstone, tombstone.remoteVersion ?? 0);
+      await audit("delete", "event", tombstone.id, actor);
+    }
   });
 }
 
@@ -631,10 +641,12 @@ export async function importLocalData(json: string): Promise<void> {
       await db.announcements.bulkPut(parsed.data.announcements);
       await db.audit.bulkPut(parsed.data.audit);
       await db.settings.bulkPut(parsed.data.settings as SettingRecord[]);
-      for (const event of events) await enqueue("events", event.id, "upsert", event, event.remoteVersion ?? 0);
+      const opFor = (record: { deletedAt?: string | null }): "upsert" | "delete" =>
+        record.deletedAt ? "delete" : "upsert";
+      for (const event of events) await enqueue("events", event.id, opFor(event), event, event.remoteVersion ?? 0);
       for (const category of categories) await enqueue("categories", category.id, "upsert", category, category.remoteVersion ?? 0);
-      for (const followup of followups) await enqueue("followups", followup.id, "upsert", followup, followup.remoteVersion ?? 0);
-      for (const responsibility of responsibilities) await enqueue("responsibilities", responsibility.id, "upsert", responsibility, responsibility.remoteVersion ?? 0);
+      for (const followup of followups) await enqueue("followups", followup.id, opFor(followup), followup, followup.remoteVersion ?? 0);
+      for (const responsibility of responsibilities) await enqueue("responsibilities", responsibility.id, opFor(responsibility), responsibility, responsibility.remoteVersion ?? 0);
       await db.settings.put({
         key: SYNC_STATE_KEY,
         value: { status: "local-only", inProgress: false, lastError: null },

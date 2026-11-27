@@ -86,6 +86,7 @@ create table if not exists public.responsibilities (
 );
 
 create index if not exists events_updated_at_idx on public.events (updated_at);
+create index if not exists event_categories_updated_at_idx on public.event_categories (updated_at);
 create index if not exists follow_up_tasks_updated_at_idx on public.follow_up_tasks (updated_at);
 create index if not exists responsibilities_updated_at_idx on public.responsibilities (updated_at);
 

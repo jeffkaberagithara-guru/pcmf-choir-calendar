@@ -25,6 +25,7 @@ export interface SyncStateSnapshot {
 }
 
 const STATE_KEY = "sync-state";
+const PULL_PAGE_SIZE = 500;
 
 const DEFAULT_STATE: SyncStateSnapshot = {
   status: "idle",
@@ -67,7 +68,7 @@ export async function writeSyncState(patch: Partial<SyncStateSnapshot>): Promise
 type LocalRecord = ChoirEvent | FollowUpTask | Responsibility | EventCategory;
 
 export function syncPrivateRole(role?: string): boolean {
-  return role === "super_admin" || role === "calendar_admin";
+  return role === "super_admin" || role === "calendar_admin" || role === "event_coordinator";
 }
 
 export function canSyncPrivateDetails(role?: string): boolean {
@@ -110,6 +111,7 @@ function toRemote(entity: SyncEntity, record: LocalRecord): Record<string, unkno
   switch (entity) {
     case "events": {
       const event = record as ChoirEvent;
+      const mayReadPrivate = event.visibility === "private" || canSyncPrivateDetails();
       return {
         ...common,
         title: event.title,
@@ -130,7 +132,7 @@ function toRemote(entity: SyncEntity, record: LocalRecord): Record<string, unkno
         excluded_dates: event.excludedDates,
         assigned_people: event.assignedPeople,
         visibility: event.visibility,
-        internal_notes: event.internalNotes,
+        internal_notes: mayReadPrivate ? event.internalNotes : "",
         attachments: event.attachments,
       };
     }
@@ -275,14 +277,24 @@ async function recordConflict(operation: SyncOperation, remote: unknown): Promis
 }
 
 let syncMutex = false;
+let rerunRequested = false;
 
 export async function syncNow(): Promise<SyncStateSnapshot> {
-  if (syncMutex) return readSyncState();
+  if (syncMutex) {
+    rerunRequested = true;
+    return readSyncState();
+  }
   syncMutex = true;
   try {
-    return await runSync();
+    const first = await runSync();
+    if (rerunRequested) {
+      rerunRequested = false;
+      return await runSync();
+    }
+    return first;
   } finally {
     syncMutex = false;
+    rerunRequested = false;
   }
 }
 
@@ -373,11 +385,22 @@ async function runSync(): Promise<SyncStateSnapshot> {
         await db.syncOperations.delete(operation.id);
         const table = localTable(operation.entity);
         const local = await table.get(operation.entityId);
+        const appliedVersion = result?.version
+          ?? (local as { version?: number } | undefined)?.version
+          ?? operation.baseVersion + 1;
         if (local) {
           await table.update(operation.entityId, {
             syncState: "synced",
-            remoteVersion: result?.version ?? (local as { version?: number }).version ?? 1,
+            remoteVersion: appliedVersion,
           } as never);
+        }
+        const newerOperations = await db.syncOperations
+          .where("entityId")
+          .equals(operation.entityId)
+          .filter((item) => item.entity === operation.entity && item.createdAt > operation.createdAt)
+          .toArray();
+        for (const queued of newerOperations) {
+          await db.syncOperations.update(queued.id, { baseVersion: appliedVersion } as never);
         }
         pushed++;
       } catch (error) {
@@ -390,27 +413,44 @@ async function runSync(): Promise<SyncStateSnapshot> {
     }
 
     const since = (await readSyncState()).lastSuccessfulSyncAt ?? "1970-01-01T00:00:00Z";
+    const pullWindowEnd = new Date(Date.now() - 2000).toISOString();
+    const pendingByEntity: Map<string, SyncOperation[]> = new Map();
+    for (const operation of await db.syncOperations.toArray()) {
+      const key = `${operation.entity}:${operation.entityId}`;
+      const operations = pendingByEntity.get(key);
+      if (operations) operations.push(operation);
+      else pendingByEntity.set(key, [operation]);
+    }
     const pullErrors: string[] = [];
     for (const entity of ["events", "categories", "followups", "responsibilities"] as SyncEntity[]) {
       try {
-        const { data, error } = await supabase
-          .from(selectTableFor(entity))
-          .select("*")
-          .gt("updated_at", since);
-        if (error) throw error;
         const table = localTable(entity);
-        for (const row of (data ?? []) as Record<string, unknown>[]) {
-          const remote = fromRemote(entity, row) as LocalRecord;
-          const pending = await db.syncOperations
-            .where("entityId")
-            .equals(remote.id)
-            .filter((item) => item.entity === entity)
-            .first();
-          if (pending) {
-            await recordConflict(pending, remote);
-            continue;
+        let from = 0;
+        while (true) {
+          const { data, error } = await supabase
+            .from(selectTableFor(entity))
+            .select("*")
+            .gt("updated_at", since)
+            .lt("updated_at", pullWindowEnd)
+            .order("updated_at", { ascending: true })
+            .range(from, from + PULL_PAGE_SIZE - 1);
+          if (error) throw error;
+          const rows = (data ?? []) as Record<string, unknown>[];
+          for (const row of rows) {
+            const remote = fromRemote(entity, row) as LocalRecord;
+            const pending = pendingByEntity.get(`${entity}:${remote.id}`) ?? [];
+            if (pending.length > 0) {
+              const local = await table.get(remote.id) as { remoteVersion?: number | null } | undefined;
+              const remoteVersion = Number((row as { version?: number }).version ?? remote.version ?? 0);
+              if (local && remoteVersion > Number(local.remoteVersion ?? 0)) {
+                await recordConflict(pending[0]!, remote);
+              }
+              continue;
+            }
+            await table.put(remote as never);
           }
-          await table.put(remote as never);
+          if (rows.length < PULL_PAGE_SIZE) break;
+          from += PULL_PAGE_SIZE;
         }
       } catch (error) {
         pullErrors.push(`${entity}: ${error instanceof Error ? error.message : "pull failed"}`);
@@ -427,9 +467,7 @@ async function runSync(): Promise<SyncStateSnapshot> {
       inProgress: false,
       status: failed > 0 || pullFailed ? "error" : skipped > 0 ? "idle" : "success",
       lastError: messages.length > 0 ? messages.join(" ") : null,
-      ...(failed === 0 && !pullFailed && skipped === 0
-        ? { lastSuccessfulSyncAt: new Date().toISOString() }
-        : {}),
+      ...(!pullFailed ? { lastSuccessfulSyncAt: pullWindowEnd } : {}),
     });
   } catch (error) {
     return writeSyncState({
@@ -449,18 +487,28 @@ export async function resolveConflict(id: string, resolution: "keep_local" | "ke
     .equals(conflict.entityId)
     .filter((operation) => operation.entity === conflict.entity)
     .toArray();
-  for (const operation of pending) await db.syncOperations.delete(operation.id);
+  const detectedAt = Date.parse(conflict.detectedAt);
+  const stale = pending.filter((operation) => {
+    const createdAt = Date.parse(operation.createdAt);
+    return Number.isFinite(createdAt) && Number.isFinite(detectedAt) && createdAt <= detectedAt;
+  });
+  for (const operation of stale) await db.syncOperations.delete(operation.id);
   if (resolution === "keep_remote") {
     const remote = conflictRemote(conflict.entity, conflict.remote);
     await table.put(remote as never);
   } else {
     const snapshot = conflict.local as LocalRecord | undefined;
-    const local = snapshot?.id === conflict.entityId
-      ? snapshot
-      : (await table.get(conflict.entityId)) as LocalRecord | undefined;
+    const current = await table.get(conflict.entityId) as LocalRecord | undefined;
+    const local = current ?? (snapshot?.id === conflict.entityId ? snapshot : undefined);
     if (local) {
-      const remoteVersion = (conflict.remote as { version?: number })?.version ?? 0;
-      await enqueueForced(conflict.entity, local, remoteVersion);
+      const baseVersion = Number((conflict.remote as { version?: number })?.version ?? 0);
+      const remaining = pending.filter((operation) => !stale.some((item) => item.id === operation.id));
+      if (remaining.length > 0) {
+        const target = remaining.sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0]!;
+        await db.syncOperations.update(target.id, { payload: local, baseVersion } as never);
+      } else {
+        await enqueueForced(conflict.entity, local, baseVersion);
+      }
     }
   }
   await db.conflicts.update(id, { resolvedAt: new Date().toISOString(), resolution });

@@ -121,11 +121,11 @@ export const eventSchema = z
 
     const hasEndDate = Boolean(endDate);
     const hasCount = !Number.isNaN(count);
-    if (hasEndDate === hasCount) {
+    if (hasEndDate && hasCount) {
       context.addIssue({
         code: "custom",
         path: ["recurrenceEndDate"],
-        message: "Choose either an end date or a number of occurrences",
+        message: "Choose an end date or a number of occurrences, not both",
       });
     }
   });

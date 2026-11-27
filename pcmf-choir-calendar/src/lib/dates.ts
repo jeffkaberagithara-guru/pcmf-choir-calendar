@@ -202,72 +202,93 @@ function recurrenceInterval(rule: Recurrence): number {
   return Math.max(1, Math.trunc(rule.interval) || 1);
 }
 
-function weekIndex(start: Date, date: Date): number {
-  const mondayDistance = differenceInCalendarDays(toDateKey(startOfWeek(start)), toDateKey(startOfWeek(date)));
-  return mondayDistance / 7;
-}
-
-function monthIndex(start: Date, date: Date): number {
-  return (date.getFullYear() - start.getFullYear()) * 12 + date.getMonth() - start.getMonth();
-}
-
-function recurrenceMatchesSlot(event: ChoirEvent, date: Date): boolean {
-  const key = toDateKey(date);
-  const start = fromDateKey(event.startDate);
-  const rule = event.recurrence;
-  if (key < event.startDate) return false;
-  if (rule.endDate && key > rule.endDate) return false;
-  const interval = recurrenceInterval(rule);
-
-  switch (rule.frequency) {
-    case "daily":
-      return differenceInCalendarDays(event.startDate, key) % interval === 0;
-    case "weekly":
-    case "custom": {
-      const index = weekIndex(start, date);
-      if (!Number.isInteger(index) || index < 0 || index % interval !== 0) return false;
-      const weekdays = rule.weekdays.length > 0 ? rule.weekdays : [start.getDay()];
-      return weekdays.includes(date.getDay());
-    }
-    case "monthly": {
-      const index = monthIndex(start, date);
-      if (index < 0 || index % interval !== 0) return false;
-      const lastDay = fromDateKey(lastDayOfMonthKey(date.getFullYear(), date.getMonth())).getDate();
-      return date.getDate() === Math.min(start.getDate(), lastDay);
-    }
-    case "yearly": {
-      const years = date.getFullYear() - start.getFullYear();
-      if (years < 0 || years % interval !== 0) return false;
-      const lastDay = fromDateKey(lastDayOfMonthKey(date.getFullYear(), start.getMonth())).getDate();
-      return date.getMonth() === start.getMonth() && date.getDate() === Math.min(start.getDate(), lastDay);
-    }
-    default:
-      return key === event.startDate;
-  }
-}
-
 function maxScanDays(event: ChoirEvent, limit: number | null): number {
   if (limit === null) return 120_000;
   const interval = recurrenceInterval(event.recurrence);
   return Math.min(240_000, Math.max(2_000, limit * interval * 2 + 800));
 }
 
-function* recurrenceSlotKeys(event: ChoirEvent, limit: number | null = null): Generator<string> {
-  let cursor = fromDateKey(event.startDate);
-  let emitted = 0;
-  let scanned = 0;
-  const maxScan = maxScanDays(event, limit);
-  while (scanned < maxScan) {
-    const key = toDateKey(cursor);
-    if (event.recurrence.endDate && key > event.recurrence.endDate) return;
-    if (recurrenceMatchesSlot(event, cursor) && !event.excludedDates?.includes(key)) {
-      emitted++;
-      yield key;
-      if (limit !== null && emitted >= limit) return;
+function* recurrenceCandidateKeys(event: ChoirEvent, limit: number | null): Generator<string> {
+  const rule = event.recurrence;
+  const interval = recurrenceInterval(rule);
+  const start = fromDateKey(event.startDate);
+  const horizon = addDaysToKey(event.startDate, maxScanDays(event, limit) - 1);
+  const end = rule.endDate && rule.endDate < horizon ? rule.endDate : horizon;
+  if (event.startDate > end) return;
+
+  switch (rule.frequency) {
+    case "daily": {
+      for (let index = 0; ; index++) {
+        const key = toDateKey(addDays(start, index * interval));
+        if (key > end) return;
+        yield key;
+      }
     }
-    cursor = addDays(cursor, 1);
-    scanned++;
+    case "weekly":
+    case "custom": {
+      const monday = startOfWeek(start);
+      const weekdays = rule.weekdays.length > 0 ? rule.weekdays : [start.getDay()];
+      const offsets = Array.from(new Set(
+        weekdays
+          .filter((day) => Number.isInteger(day) && day >= 0 && day <= 6)
+          .map((day) => (day + 6) % 7),
+      )).sort((a, b) => a - b);
+      if (offsets.length === 0) return;
+      for (let week = 0; ; week++) {
+        const weekStart = addDays(monday, week * interval * 7);
+        if (toDateKey(weekStart) > end) return;
+        for (const offset of offsets) {
+          const key = toDateKey(addDays(weekStart, offset));
+          if (key >= event.startDate && key <= end) yield key;
+        }
+      }
+    }
+    case "monthly": {
+      const firstOfMonth = new Date(start.getFullYear(), start.getMonth(), 1);
+      for (let index = 0; ; index++) {
+        const month = addMonths(firstOfMonth, index * interval);
+        const day = Math.min(start.getDate(), getDaysInMonth(month));
+        const key = toDateKey(new Date(month.getFullYear(), month.getMonth(), day));
+        if (key > end) return;
+        if (key >= event.startDate) yield key;
+      }
+    }
+    case "yearly": {
+      for (let index = 0; ; index++) {
+        const year = start.getFullYear() + index * interval;
+        const month = new Date(year, start.getMonth(), 1);
+        const day = Math.min(start.getDate(), getDaysInMonth(month));
+        const key = toDateKey(new Date(year, start.getMonth(), day));
+        if (key > end) return;
+        if (key >= event.startDate) yield key;
+      }
+    }
+    default:
+      yield event.startDate;
   }
+}
+
+function* recurrenceSlotKeys(event: ChoirEvent, limit: number | null = null): Generator<string> {
+  const count = event.recurrence.count;
+  let candidates = 0;
+  let emitted = 0;
+  for (const key of recurrenceCandidateKeys(event, limit)) {
+    if (count !== null && candidates >= count) return;
+    candidates++;
+    if (event.excludedDates?.includes(key)) continue;
+    emitted++;
+    yield key;
+    if (limit !== null && emitted >= limit) return;
+  }
+}
+
+export function occurrenceSlotDate(occurrenceId: string | null | undefined, fallback: string): string {
+  if (!occurrenceId) return fallback;
+  const at = occurrenceId.indexOf("@");
+  if (at < 0) return fallback;
+  const hash = occurrenceId.indexOf("#", at + 1);
+  const slot = hash < 0 ? occurrenceId.slice(at + 1) : occurrenceId.slice(at + 1, hash);
+  return isValidDateKey(slot) ? slot : fallback;
 }
 
 function spanOf(event: ChoirEvent): number {

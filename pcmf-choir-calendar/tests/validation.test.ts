@@ -40,6 +40,22 @@ describe("eventSchema", () => {
     expect(eventSchema.safeParse({ ...validEvent, allDay: true, endTime: "09:00" }).success).toBe(true);
   });
 
+  it("allows a recurring event with no end date and no occurrence count", () => {
+    const result = eventSchema.safeParse({
+      ...validEvent,
+      recurrence: { frequency: "weekly", interval: 1, weekdays: [1], endDate: null, count: null },
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it("rejects an end date and occurrence count together", () => {
+    const result = eventSchema.safeParse({
+      ...validEvent,
+      recurrence: { frequency: "weekly", interval: 1, weekdays: [1], endDate: "2027-12-31", count: 4 },
+    });
+    expect(result.success).toBe(false);
+  });
+
   it("rejects malformed dates and short titles", () => {
     const result = eventSchema.safeParse({ ...validEvent, startDate: "04/01/2027", title: "A" });
     expect(result.success).toBe(false);
