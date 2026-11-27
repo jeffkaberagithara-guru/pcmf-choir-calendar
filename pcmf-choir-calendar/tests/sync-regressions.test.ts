@@ -110,6 +110,7 @@ const ltValues: string[] = [];
 const rpcCalls: Array<{ entity: string; op: string; payload: Record<string, unknown>; baseVersion: number }> = [];
 let rpcResult: { ok?: boolean; conflict?: boolean; remote?: unknown; version?: number } = { ok: true, version: 1 };
 let onRpc: (() => Promise<void>) | null = null;
+let onRange: (() => Promise<void>) | null = null;
 
 interface Query {
   select: (columns: string) => Query;
@@ -140,10 +141,11 @@ function setupSupabase(): void {
         gt: () => query,
         lt: (_field, value) => { ltValues.push(value); return query; },
         order: () => query,
-        range: async (from, to) => {
-          rangeCalls.push({ table, from, to });
-          return { data: (pullRows.get(table) ?? []).slice(from, to + 1), error: null };
-        },
+          range: async (from, to) => {
+            rangeCalls.push({ table, from, to });
+            if (onRange) await onRange();
+            return { data: (pullRows.get(table) ?? []).slice(from, to + 1), error: null };
+          },
       };
       return query;
     },
@@ -213,6 +215,7 @@ describe("sync pull", () => {
     rpcCalls.length = 0;
     rpcResult = { ok: true, version: 1 };
     onRpc = null;
+    onRange = null;
     window.localStorage.clear();
     setupSupabase();
   });
@@ -321,6 +324,23 @@ describe("sync pull", () => {
     await Promise.all([first, second]);
 
     expect(rangeCalls.filter((call) => call.table === "events_readable")).toHaveLength(2);
+  });
+
+  it("keeps rerunning when a sync is requested during a later pass", async () => {
+    sharedSession();
+    let requests = 0;
+    onRange = async () => {
+      const eventPasses = rangeCalls.filter((call) => call.table === "events_readable").length;
+      if (eventPasses <= 2 && requests < eventPasses) {
+        requests += 1;
+        void syncNow();
+      }
+    };
+
+    await syncNow();
+
+    expect(requests).toBe(2);
+    expect(rangeCalls.filter((call) => call.table === "events_readable")).toHaveLength(3);
   });
 });
 

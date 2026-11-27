@@ -286,12 +286,12 @@ export async function syncNow(): Promise<SyncStateSnapshot> {
   }
   syncMutex = true;
   try {
-    const first = await runSync();
-    if (rerunRequested) {
+    let snapshot: SyncStateSnapshot;
+    do {
       rerunRequested = false;
-      return await runSync();
-    }
-    return first;
+      snapshot = await runSync();
+    } while (rerunRequested);
+    return snapshot;
   } finally {
     syncMutex = false;
     rerunRequested = false;
