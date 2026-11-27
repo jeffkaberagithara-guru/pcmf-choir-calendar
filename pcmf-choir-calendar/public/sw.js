@@ -1,4 +1,5 @@
-const CACHE = "pcmf-shell-v7";
+const CACHE = "pcmf-shell-v8";
+const RSC_CACHE = "pcmf-rsc-v8";
 const SHELL = [
   "/calendar",
   "/calendar/day",
@@ -14,6 +15,7 @@ const SHELL = [
   "/welcome",
   "/signin",
   "/offline.html",
+  "/manifest.webmanifest",
   "/PCMF Logo.png",
   "/pcmf-logo-fitted.png",
   "/pcmf-logo-fitted-light.png",
@@ -27,18 +29,55 @@ const SHELL = [
   "/icons/icon-192.png",
   "/icons/apple-touch-icon.png",
 ];
-const CRITICAL = ["/calendar", "/offline.html", "/PCMF Logo.png"];
+function isCacheableAsset(pathname) {
+  return pathname.startsWith("/_next/static/")
+    || pathname.startsWith("/icons/")
+    || pathname.startsWith("/fonts/")
+    || pathname === "/manifest.webmanifest"
+    || pathname === "/favicon.ico"
+    || pathname === "/favicon.svg"
+    || pathname === "/pcmf-logo.svg"
+    || pathname === "/apple-icon.png"
+    || pathname === "/PCMF Logo.png"
+    || pathname === "/PCMF%20Logo.png"
+    || pathname === "/pcmf-logo-fitted.png"
+    || pathname === "/pcmf-logo-fitted-light.png";
+}
+
+function cacheIfOk(cache, request, response) {
+  if (response.ok) void cache.put(request, response.clone()).catch(() => undefined);
+}
+
+async function precacheCalendarAssets(cache) {
+  try {
+    let htmlResponse = null;
+    try {
+      htmlResponse = await fetch("/calendar", { cache: "reload" });
+    } catch {
+      htmlResponse = await cache.match("/calendar");
+    }
+    if (!htmlResponse?.ok) return;
+    const html = await htmlResponse.text();
+    const matcher = /(?:src|href)=["'](\/_next\/static\/[^"']+)["']|["'](\/_next\/static\/[^"']+)["']/g;
+    const assets = new Set();
+    let match = matcher.exec(html);
+    while (match) {
+      assets.add(match[1] ?? match[2]);
+      match = matcher.exec(html);
+    }
+    await Promise.allSettled([...assets].map((asset) => cache.add(asset).catch(() => undefined)));
+  } catch {
+    return;
+  }
+}
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(CACHE)
       .then(async (cache) => {
-        try {
-          await cache.addAll(SHELL);
-        } catch {
-          await Promise.all(CRITICAL.map((path) => cache.add(path).catch(() => undefined)));
-        }
+        await Promise.allSettled(SHELL.map((path) => cache.add(path).catch(() => undefined)));
+        await precacheCalendarAssets(cache);
       })
       .then(() => self.skipWaiting())
       .catch(() => self.skipWaiting()),
@@ -49,7 +88,18 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((key) => key.startsWith("pcmf-shell-") && key !== CACHE).map((key) => caches.delete(key))))
+      .then((keys) => Promise.all(keys.filter((key) => {
+        const stale = (key.startsWith("pcmf-shell-") && key !== CACHE) || (key.startsWith("pcmf-rsc-") && key !== RSC_CACHE);
+        return stale;
+      }).map((key) => caches.delete(key))))
+      .then(async () => {
+        const cache = await caches.open(CACHE);
+        const entries = await cache.keys();
+        await Promise.all(entries.filter((entry) => {
+          const url = new URL(entry.url);
+          return url.origin !== self.location.origin || url.pathname.startsWith("/api/") || url.pathname.includes("supabase");
+        }).map((entry) => cache.delete(entry)));
+      })
       .then(() => self.clients.claim()),
   );
 });
@@ -65,32 +115,35 @@ self.addEventListener("fetch", (event) => {
     || request.headers.has("x-nextjs-data")
     || url.searchParams.has("_rsc");
 
-  if (isRsc) return;
+  if (isRsc) {
+    const network = fetch(request)
+      .then(async (response) => {
+        const cache = await caches.open(RSC_CACHE);
+        cacheIfOk(cache, request, response);
+        return response;
+      })
+      .catch(() => null);
+    event.waitUntil(network.then(() => undefined));
+    event.respondWith(
+      caches.open(RSC_CACHE)
+        .then((cache) => cache.match(request))
+        .then(async (cached) => cached ?? (await network) ?? Response.error()),
+    );
+    return;
+  }
 
   if (request.mode === "navigate") {
-    if (url.search) {
-      event.respondWith(
-        fetch(request).catch(async () => {
-          const cache = await caches.open(CACHE);
-          return (await cache.match("/calendar"))
-            ?? (await cache.match("/offline.html"))
-            ?? Response.error();
-        }),
-      );
-      return;
-    }
     event.respondWith(
       fetch(request)
-        .then((response) => {
-          if (response.ok && !isRsc) {
-            const copy = response.clone();
-            void caches.open(CACHE).then((cache) => cache.put(request, copy)).catch(() => undefined);
-          }
+        .then(async (response) => {
+          const cache = await caches.open(CACHE);
+          cacheIfOk(cache, request, response);
           return response;
         })
         .catch(async () => {
           const cache = await caches.open(CACHE);
           return (await cache.match(request))
+            ?? (url.search ? await cache.match(url.pathname) : undefined)
             ?? (await cache.match("/calendar"))
             ?? (await cache.match("/offline.html"))
             ?? Response.error();
@@ -100,26 +153,25 @@ self.addEventListener("fetch", (event) => {
   }
 
   event.respondWith(
-    caches.match(request).then((cached) => {
+    caches.open(CACHE).then(async (cache) => {
+      const cached = await cache.match(request);
       if (cached) return cached;
-      return fetch(request).then((response) => {
-        if (response.ok && (url.pathname.startsWith("/_next/") || url.pathname.startsWith("/icons/") || url.pathname.startsWith("/fonts/") || url.pathname === "/PCMF Logo.png" || url.pathname === "/PCMF%20Logo.png" || url.pathname === "/pcmf-logo-fitted.png" || url.pathname === "/pcmf-logo-fitted-light.png" || url.pathname === "/pcmf-logo.svg" || url.pathname === "/apple-icon.png")) {
-          void caches.open(CACHE).then((cache) => cache.put(request, response.clone())).catch(() => undefined);
-        }
-        return response;
-      });
+      const response = await fetch(request);
+      if (isCacheableAsset(url.pathname)) cacheIfOk(cache, request, response);
+      return response;
     }),
   );
 });
 
 self.addEventListener("sync", (event) => {
-  if (event.tag === "pcmf-sync") {
-    event.waitUntil(
-      self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
+  if (event.tag !== "pcmf-sync") return;
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true })
+      .then((clients) => {
         for (const client of clients) client.postMessage({ type: "PCMF_SYNC_REQUEST" });
-      }),
-    );
-  }
+      })
+      .catch(() => undefined),
+  );
 });
 
 self.addEventListener("notificationclick", (event) => {

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight, CalendarDays, Eye, ListTodo, LockKeyhole,
@@ -56,7 +57,7 @@ export default function WelcomePage() {
         </div>
         <div className="relative my-16 max-w-xl">
           <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-on-inverse/70">PCEA Kariobangi South</p>
-          <h1 className="editorial-title mt-6 text-[42px] leading-[1.06] sm:text-[58px] lg:text-[64px]">
+          <h1 className="editorial-title mt-6 text-[34px] leading-[1.06] sm:text-[58px] lg:text-[64px]">
             A Year of Worship.<br />Fellowship. Service.
           </h1>
           <p className="mt-7 max-w-md text-base leading-relaxed text-on-inverse/75">
@@ -105,7 +106,7 @@ export default function WelcomePage() {
               These options create a local demo role and permission snapshot only — they do not authenticate a new user. Shared accounts and synchronisation require Supabase to be configured.
             </p>
             {supabaseConfigured ? (
-              <a href="/signin" className="btn btn-secondary btn-sm mt-4">Sign in to the shared calendar</a>
+              <Link href="/signin" className="btn btn-secondary btn-sm mt-4">Sign in to the shared calendar</Link>
             ) : null}
           </div>
         </div>

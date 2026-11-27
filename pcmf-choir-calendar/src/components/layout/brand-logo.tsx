@@ -9,10 +9,10 @@ interface BrandLogoProps {
   onDark?: boolean;
 }
 
-export function BrandLogo({ size = 40, priority = false, className, decorative = false }: BrandLogoProps) {
+export function BrandLogo({ size = 40, priority = false, className, decorative = false, onDark = false }: BrandLogoProps) {
   return (
     <Image
-      src="/PCMF Logo.png"
+      src={onDark ? "/pcmf-logo-fitted-light.png" : "/PCMF Logo.png"}
       alt={decorative ? "" : "PCEA Presbyterian Church Men Fellowship (PCMF) official logo"}
       aria-hidden={decorative || undefined}
       width={size}

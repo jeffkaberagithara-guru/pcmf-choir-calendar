@@ -9,12 +9,13 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { usePathname } from "next/navigation";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { DISPLAY_TIMEZONE, INITIAL_YEAR } from "@/lib/dates";
 import { permissionsFor, ROLE_LABELS } from "@/lib/permissions";
 import { initializeLocalData } from "@/lib/offline/repository";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase/client";
-import { readSyncState, syncNow, type SyncStateSnapshot } from "@/lib/sync/engine";
+import type { SyncStateSnapshot } from "@/lib/sync/engine";
 import { newId } from "@/lib/utils";
 import type { AppSettings, LocalSession, PermissionSet, Role } from "@/types";
 
@@ -137,6 +138,8 @@ function authError(error: unknown, fallbackMessage: string, fallbackCode: string
 }
 
 export function AppProvider({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const isAuthPage = pathname === "/welcome" || pathname === "/signin";
   const [initialized, setInitialized] = useState(false);
   const [authLoading, setAuthLoading] = useState(isSupabaseConfigured);
   const [session, setSession] = useState<LocalSession | null>(null);
@@ -173,6 +176,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const refreshSync = useCallback(async () => {
     try {
+      const { readSyncState } = await import("@/lib/sync/engine");
       setSync(await readSyncState());
     } catch {
       setSync((current) => ({ ...current, inProgress: false }));
@@ -181,7 +185,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [toast]);
 
   const runSync = useCallback(() => {
-    void syncNow()
+    void import("@/lib/sync/engine")
+      .then(({ syncNow }) => syncNow())
       .then(setSync)
       .catch(() => {
         setSync((current) => ({
@@ -258,6 +263,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     window.localStorage.setItem(SESSION_KEY, JSON.stringify(next));
   }, []);
 
+  const clearStaleSupabaseSession = useCallback(() => {
+    if (readStoredSession()?.mode !== "supabase") return;
+    setLocalSession("choir_member", ROLE_LABELS.choir_member);
+  }, [setLocalSession]);
+
   const updateSettings = useCallback((patch: Partial<AppSettings>): void => {
     setSettings((current) => sanitizeSettings({ ...current, ...patch }));
   }, []);
@@ -265,6 +275,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let active = true;
     async function load() {
+      if (window.location.pathname === "/welcome" || window.location.pathname === "/signin") {
+        setOnline(navigator.onLine);
+        setSystemDark(window.matchMedia("(prefers-color-scheme: dark)").matches);
+        if (active) setInitialized(true);
+        return;
+      }
       try {
         await initializeLocalData();
       } catch {
@@ -284,7 +300,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (active) setInitialized(true);
     });
     return () => { active = false; };
-  }, [refreshSync, toast]);
+  }, [isAuthPage, refreshSync, toast]);
 
   useEffect(() => {
     const media = window.matchMedia("(prefers-color-scheme: dark)");
@@ -318,11 +334,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const goOnline = () => {
       setOnline(true);
-      runSync();
+      if (!isAuthPage) runSync();
     };
     const goOffline = () => {
       setOnline(false);
-      void refreshSync();
+      if (!isAuthPage) void refreshSync();
     };
     window.addEventListener("online", goOnline);
     window.addEventListener("offline", goOffline);
@@ -330,22 +346,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
       window.removeEventListener("online", goOnline);
       window.removeEventListener("offline", goOffline);
     };
-  }, [refreshSync, runSync]);
+  }, [isAuthPage, refreshSync, runSync]);
 
   useEffect(() => {
-    if (!initialized || !session || !online) return;
+    if (isAuthPage || !initialized || !session || !online) return;
     runSync();
     const timer = window.setInterval(runSync, 120_000);
     return () => window.clearInterval(timer);
-  }, [initialized, session, online, runSync]);
+  }, [isAuthPage, initialized, session, online, runSync]);
 
   useEffect(() => {
     if (!isSupabaseConfigured) {
+      clearStaleSupabaseSession();
       setAuthLoading(false);
       return;
     }
     const client = getSupabase();
     if (!client) {
+      clearStaleSupabaseSession();
       setAuthLoading(false);
       return;
     }
@@ -354,6 +372,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       .then(async ({ data, error }) => {
         if (error) throw error;
         if (data.session?.user) await loadProfile(client, data.session.user);
+        else clearStaleSupabaseSession();
       })
       .catch((error) => {
         toast(error instanceof Error ? error.message : "Could not load your shared profile", "error");
@@ -363,21 +382,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const { data: listener } = client.auth.onAuthStateChange((event, authSession) => {
       if (authSession?.user) {
         void loadProfile(client, authSession.user)
-          .then(() => refreshSync())
+          .then(() => (isAuthPage ? undefined : refreshSync()))
           .catch((error) => {
             toast(error instanceof Error ? error.message : "Could not load your shared profile", "error");
           });
         return;
       }
+      clearStaleSupabaseSession();
       if (event === "SIGNED_OUT") {
         window.localStorage.removeItem(SESSION_KEY);
         setSession(null);
         setAuthLoading(false);
-        void refreshSync();
+        if (!isAuthPage) void refreshSync();
       }
     });
     return () => listener.subscription.unsubscribe();
-  }, [loadProfile, refreshSync, toast]);
+  }, [clearStaleSupabaseSession, isAuthPage, loadProfile, refreshSync, toast]);
 
   const value = useMemo<AppContextValue>(() => ({
     initialized,

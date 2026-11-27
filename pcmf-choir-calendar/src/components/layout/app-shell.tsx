@@ -45,7 +45,7 @@ function Brand({ decorative = false, onDark = false }: { decorative?: boolean; o
   );
 }
 
-function SyncIndicator({ compact = false, align = "right" }: { compact?: boolean; align?: "left" | "right" }) {
+function SyncIndicator({ compact = false, align = "right", dropUp = false }: { compact?: boolean; align?: "left" | "right"; dropUp?: boolean }) {
   const { sync, online, refreshSync, toast, initialized } = useApp();
   const [open, setOpen] = useState(false);
   const label = !online
@@ -75,7 +75,7 @@ function SyncIndicator({ compact = false, align = "right" }: { compact?: boolean
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}
-        className={compact ? "btn-icon" : "btn btn-ghost btn-sm gap-1.5 px-2"}
+        className={compact ? "btn-icon min-h-11 min-w-11" : "btn btn-ghost btn-sm gap-1.5 px-2"}
         aria-expanded={open}
         aria-label={`Sync status: ${label}. Open details`}
       >
@@ -95,7 +95,7 @@ function SyncIndicator({ compact = false, align = "right" }: { compact?: boolean
           <div
             className={cn(
               "z-30 w-[min(18rem,calc(100vw-2rem))] rounded-xl border border-line bg-surface p-4 shadow-modal",
-              compact ? "fixed left-4 top-[7.5rem]" : cn("absolute top-11", align === "left" ? "-left-5" : "right-0"),
+              compact ? "fixed left-4 top-[7.5rem]" : cn("absolute", dropUp ? "bottom-full mb-2" : "top-11", align === "left" ? "-left-5" : "right-0"),
             )}
           >
             <p className="eyebrow">Synchronisation</p>
@@ -135,7 +135,7 @@ function SyncIndicator({ compact = false, align = "right" }: { compact?: boolean
   );
 }
 
-function ThemeControl() {
+function ThemeControl({ dropUp = false }: { dropUp?: boolean }) {
   const { settings, updateSettings } = useApp();
   const [open, setOpen] = useState(false);
   const options = [
@@ -153,7 +153,7 @@ function ThemeControl() {
       {open ? (
         <>
           <button type="button" className="fixed inset-0 z-20 cursor-default" aria-label="Close theme menu" onClick={() => setOpen(false)} />
-          <div className="absolute right-0 top-11 z-30 w-40 rounded-xl border border-line bg-surface p-1.5 shadow-modal">
+          <div className={cn("absolute right-0 z-30 w-40 rounded-xl border border-line bg-surface p-1.5 shadow-modal", dropUp ? "bottom-full mb-2" : "top-11")}>
             {options.map((option) => {
               const OptionIcon = option.icon;
               return (
@@ -177,7 +177,7 @@ function ThemeControl() {
   );
 }
 
-function ProfileMenu({ compact = false }: { compact?: boolean }) {
+function ProfileMenu({ compact = false, dropUp = false }: { compact?: boolean; dropUp?: boolean }) {
   const { session, signOut } = useApp();
   const [open, setOpen] = useState(false);
   const router = useRouter();
@@ -192,7 +192,7 @@ function ProfileMenu({ compact = false }: { compact?: boolean }) {
           <div
             className={cn(
               "z-30 w-[min(15rem,calc(100vw-2rem))] rounded-xl border border-line bg-surface p-4 shadow-modal",
-              compact ? "fixed right-4 top-[7.5rem]" : "absolute right-0 top-11",
+              compact ? "fixed right-4 top-[7.5rem]" : cn("absolute right-0", dropUp ? "bottom-full mb-2" : "top-11"),
             )}
           >
             <p className="text-sm font-semibold text-ink">{session?.displayName ?? "Choir member"}</p>
@@ -224,7 +224,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const drawerTriggerRef = useRef<HTMLButtonElement | null>(null);
   const drawerPanelRef = useRef<HTMLDivElement | null>(null);
   const drawerCloseRef = useRef<HTMLButtonElement | null>(null);
-  const drawerNav = [NAV[5]!, ...NAV.slice(0, 5)];
+  const drawerNav = [
+    { href: "/settings", label: "Settings", icon: Settings },
+    ...NAV.slice(0, 5),
+    { href: "/events?focus=search", label: "Search events", icon: Search },
+  ];
 
   useEffect(() => {
     if (initialized && !authLoading && !session) router.replace("/welcome");
@@ -308,6 +312,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Link
                 key={item.href}
                 href={item.href}
+                prefetch={false}
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   "flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors",
@@ -374,6 +379,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Link
               key={item.href}
               href={item.href}
+              prefetch={false}
               aria-current={active ? "page" : undefined}
               data-nav-active={active ? "true" : undefined}
               className={cn("relative flex min-h-[58px] flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-semibold", active ? "text-accent-text" : "text-faint")}
@@ -404,13 +410,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             className="absolute inset-y-0 right-0 flex w-[min(20rem,calc(100vw-1rem))] flex-col overflow-y-auto bg-surface p-5 shadow-modal"
           >
             <div className="flex items-center justify-between gap-2">
-              <Brand decorative />
+              <Brand decorative onDark={resolvedTheme === "dark"} />
               <button ref={drawerCloseRef} type="button" className="btn-icon" onClick={() => closeDrawer()} aria-label="Close navigation menu"><X size={19} aria-hidden="true" /></button>
             </div>
             <nav className="mt-8 space-y-1" aria-label="Mobile drawer navigation">
               {drawerNav.map((item) => {
                 const Icon = item.icon;
-                const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+                const active = pathname === item.href || (!item.href.includes("?") && pathname.startsWith(`${item.href}/`));
                 return (
                   <Link
                     key={item.href}
@@ -428,7 +434,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               })}
             </nav>
             <div className="mt-auto flex items-center gap-1 border-t border-line pt-4">
-              <SyncIndicator align="left" /><ThemeControl /><ProfileMenu />
+              <SyncIndicator align="left" dropUp /><ThemeControl dropUp /><ProfileMenu dropUp />
             </div>
           </div>
         </div>

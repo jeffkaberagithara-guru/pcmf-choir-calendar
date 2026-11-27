@@ -50,7 +50,9 @@ export function ServiceWorkerRegistrar() {
       });
     const onMessage = (event: MessageEvent) => {
       if (event.data?.type === "PCMF_SYNC_REQUEST") {
-        void import("@/lib/sync/engine").then(({ syncNow }) => syncNow().then(refreshSync));
+        void import("@/lib/sync/engine")
+          .then(({ syncNow }) => syncNow().then(refreshSync))
+          .catch(() => undefined);
       }
     };
     navigator.serviceWorker.addEventListener("message", onMessage);
@@ -98,7 +100,7 @@ export function ServiceWorkerRegistrar() {
     return (
       <div
         role="status"
-        className="fixed left-1/2 top-3 z-[60] flex w-[min(22rem,calc(100vw-2rem))] -translate-x-1/2 items-center justify-center gap-2 rounded-xl border border-line bg-surface px-4 py-2 text-center text-xs font-semibold text-ink shadow-panel sm:w-auto sm:rounded-full"
+        className="pointer-events-none fixed left-1/2 top-[7.5rem] z-40 flex w-[min(22rem,calc(100vw-2rem))] -translate-x-1/2 items-center justify-center gap-2 rounded-xl border border-line bg-surface px-4 py-2 text-center text-xs font-semibold text-ink shadow-panel sm:top-3 sm:w-auto sm:rounded-full"
       >
         <WifiOff size={14} aria-hidden="true" /> Working offline — changes are saved on this device
       </div>
@@ -108,7 +110,7 @@ export function ServiceWorkerRegistrar() {
   if (dismissed || toasts.length > 0 || (!installEvent && !showIosHint)) return null;
 
   return (
-    <div data-no-print className="fixed bottom-20 left-4 z-40 w-[min(22rem,calc(100vw-2rem))] rounded-xl border border-line bg-surface p-4 shadow-modal sm:bottom-6">
+    <div data-no-print className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-4 z-40 w-[min(22rem,calc(100vw-2rem))] rounded-xl border border-line bg-surface p-4 shadow-modal sm:bottom-6">
       <button type="button" className="btn-icon absolute right-2 top-2 h-11 w-11" onClick={dismissInstall} aria-label="Dismiss install hint">
         <X size={14} aria-hidden="true" />
       </button>
