@@ -74,7 +74,10 @@ export function EventsRegistry() {
     const nextCategory = params.get("category");
     if (nextCategory) setCategoryId(nextCategory);
     const nextYear = params.get("year");
-    if (nextYear) setYear(nextYear);
+    const numericYear = nextYear ? Number(nextYear) : Number.NaN;
+    if (nextYear && Number.isInteger(numericYear) && numericYear >= MIN_YEAR && numericYear <= MAX_YEAR) {
+      setYear(String(numericYear));
+    }
     const nextPeriod = params.get("period");
     if (nextPeriod === "upcoming" || nextPeriod === "past") setPeriod(nextPeriod);
   }, []);
@@ -131,9 +134,9 @@ export function EventsRegistry() {
     return Array.from(result.entries());
   }, [filtered]);
 
-  const activeView: DirectoryView = period !== "all"
-    ? period
-    : status === "completed" || status === "cancelled" ? status : "all";
+  const activeView: DirectoryView = status === "completed" || status === "cancelled"
+    ? status
+    : period;
 
   const selectView = (view: DirectoryView) => {
     if (view === "completed" || view === "cancelled") {
