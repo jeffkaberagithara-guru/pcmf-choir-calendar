@@ -106,14 +106,14 @@ export function PrintCalendar({ mode, year, month = 0, date }: Props) {
                       <div
                         key={cell.key}
                         className={cn(
-                          "min-h-[72px] border-b border-r border-line p-1 sm:min-h-[104px] sm:p-2",
+                          "min-h-[72px] min-w-0 border-b border-r border-line p-1 sm:min-h-[104px] sm:p-2",
                           !cell.inMonth && "bg-surface-subtle/60",
                         )}
                       >
                         <span className={cn("text-[11px] font-semibold tabular-nums", cell.inMonth ? "text-ink" : "text-faint")}>{cell.date.getDate()}</span>
                         <ul className="mt-0.5 space-y-0.5">
                           {items.map((occurrence) => (
-                            <li key={occurrence.occurrenceId} className="truncate text-[9px] leading-tight text-ink sm:text-[10px]">
+                            <li key={occurrence.occurrenceId} className="break-words text-[9px] leading-tight text-ink sm:text-[10px]">
                               {!occurrence.event.allDay ? <span className="font-bold">{formatTime(occurrence.event.startTime, settings.timeFormat)} </span> : null}
                               {occurrence.event.title}
                               {occurrence.event.status !== "confirmed" ? <span className="text-faint"> ({STATUS_LABELS[occurrence.event.status]})</span> : null}

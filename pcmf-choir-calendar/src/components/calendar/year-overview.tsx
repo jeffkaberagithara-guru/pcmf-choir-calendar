@@ -27,7 +27,7 @@ export function YearOverview({ year, selectedDate, counts, onSelectDate, onSelec
                 type="button"
                 onClick={() => onSelectMonth(month)}
                 aria-label={`${name} ${year} — open month view`}
-                className="group flex min-h-9 items-center gap-2 rounded-lg text-left"
+                className="group flex min-h-11 items-center gap-2 rounded-lg text-left"
               >
                 <span className="editorial-title text-lg text-ink transition-colors group-hover:text-accent-text">{name}</span>{" "}
                 <span className="text-[11px] text-faint">{year}</span>
@@ -49,7 +49,7 @@ export function YearOverview({ year, selectedDate, counts, onSelectDate, onSelec
                     aria-pressed={isSelected}
                     aria-label={`${formatDisplayDate(cell.key, "EEEE d MMMM yyyy")}, ${count} ${count === 1 ? "event" : "events"}`}
                     className={cn(
-                      "relative flex h-9 w-full items-center justify-center rounded-md text-[11px] font-medium tabular-nums transition-colors",
+                      "relative flex h-11 w-full items-center justify-center rounded-md text-[11px] font-medium tabular-nums transition-colors",
                       isSelected ? "bg-accent text-on-accent" : isToday ? "bg-accent-soft text-accent-text ring-1 ring-accent" : "text-ink hover:bg-surface-muted",
                       count > 0 && !isSelected && "font-semibold",
                     )}

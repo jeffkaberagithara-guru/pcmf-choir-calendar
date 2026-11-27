@@ -5,7 +5,7 @@ import { Ban, CircleDashed, Clock3 } from "lucide-react";
 import type { EventCategory, EventOccurrence } from "@/types";
 import { useApp } from "@/components/providers/app-provider";
 import { categoryAccent, categoryName } from "@/lib/calendar-style";
-import { formatTime } from "@/lib/dates";
+import { formatTime, occurrenceSlotDate } from "@/lib/dates";
 import { STATUS_LABELS } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 
@@ -34,12 +34,12 @@ export function EventChip({ occurrence, categories, compact, showTime = true, cl
 
   return (
     <Link
-      href={`/events/${event.id}?date=${date}`}
+      href={`/events/${event.id}?date=${occurrenceSlotDate(occurrenceId, date)}`}
       title={label}
       style={{ borderLeftColor: accent }}
       className={cn(
         "flex min-w-0 items-center gap-1.5 rounded-md border-l-2 bg-surface-muted px-1.5 py-1 text-left text-[11px] font-medium leading-tight text-ink transition-colors hover:bg-accent-soft focus-visible:bg-accent-soft sm:text-xs",
-        compact ? "max-w-full" : "min-h-8",
+        compact ? "max-w-full min-h-11" : "min-h-8",
         event.status === "cancelled" && "opacity-80",
         className,
       )}
@@ -48,7 +48,7 @@ export function EventChip({ occurrence, categories, compact, showTime = true, cl
         <span className="shrink-0 font-semibold tabular-nums text-accent-text">{time}</span>
       ) : null}
       {statusIcon ? <span className="shrink-0 text-muted">{statusIcon}</span> : null}
-      <span className={cn("min-w-0 truncate", event.status === "cancelled" && "line-through")}>{event.title}</span>
+      <span className={cn("min-w-0", compact ? "break-words" : "truncate", event.status === "cancelled" && "line-through")}>{event.title}</span>
       {event.status !== "confirmed" && !compact ? (
         <span className="shrink-0 text-[10px] font-semibold text-muted">{status}</span>
       ) : null}

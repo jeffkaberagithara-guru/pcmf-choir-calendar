@@ -20,7 +20,8 @@ import { STATUS_LABELS } from "@/lib/permissions";
 import { canonicalOccurrences, exportEventsCsv, exportEventsIcs } from "@/lib/export";
 import {
   addDaysToKey, addYearsToKey, clampYear, expandOccurrences, formatDisplayDate, fromDateKey,
-  isValidDateKey, MAX_YEAR, MIN_YEAR, monthGrid, MONTH_NAMES, startOfWeek, toDateKey, todayKey,
+  isValidDateKey, MAX_YEAR, MIN_YEAR, monthGrid, MONTH_NAMES, occurrenceSlotDate, startOfWeek,
+  toDateKey, todayKey,
 } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { visibleEvents } from "@/lib/visibility";
@@ -91,8 +92,8 @@ export function CalendarWorkspace({ view }: { view: CalendarView }) {
     params.set("year", String(year));
     params.set("month", String(month));
     params.set("date", selectedDate);
-    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
-  }, [initialized, hydrated, year, month, selectedDate, pathname, router]);
+    window.history.replaceState(window.history.state, "", `${pathname}?${params.toString()}`);
+  }, [initialized, hydrated, year, month, selectedDate, pathname]);
 
   const monthCells = useMemo(() => monthGrid(year, month), [year, month]);
   const weekStart = toDateKey(startOfWeek(fromDateKey(selectedDate)));
@@ -130,6 +131,15 @@ export function CalendarWorkspace({ view }: { view: CalendarView }) {
     return counts;
   }, [exportOccurrences]);
 
+  const shiftWeek = (direction: -1 | 1) => {
+    const next = addDaysToKey(selectedDate, direction * 7);
+    const nextYear = fromDateKey(next).getFullYear();
+    if (nextYear < MIN_YEAR || nextYear > MAX_YEAR) return;
+    setSelectedDate(next);
+    setYear(nextYear);
+    setMonth(fromDateKey(next).getMonth());
+  };
+
   const shift = (direction: -1 | 1) => {
     if (view === "year") {
       const nextYear = clampYear(year + direction);
@@ -149,12 +159,7 @@ export function CalendarWorkspace({ view }: { view: CalendarView }) {
       return;
     }
     if (view === "week") {
-      const next = addDaysToKey(selectedDate, direction * 7);
-      const nextYear = fromDateKey(next).getFullYear();
-      if (nextYear < MIN_YEAR || nextYear > MAX_YEAR) return;
-      setSelectedDate(next);
-      setYear(nextYear);
-      setMonth(fromDateKey(next).getMonth());
+      shiftWeek(direction);
       return;
     }
     let nextMonth = month + direction;
@@ -247,8 +252,9 @@ export function CalendarWorkspace({ view }: { view: CalendarView }) {
                 key={link.path}
                 href={`${link.path}?${periodQuery}`}
                 aria-current={link.active ? "page" : undefined}
+                prefetch={false}
                 className={cn(
-                  "flex min-h-9 items-center justify-center rounded-lg px-1 text-[11px] font-semibold transition-colors sm:px-3 sm:text-xs",
+                  "flex min-h-11 items-center justify-center rounded-lg px-1 text-[11px] font-semibold transition-colors sm:px-3 sm:text-xs",
                   link.active ? "bg-accent text-on-accent" : "text-muted hover:bg-surface-muted hover:text-ink",
                 )}
               >
@@ -257,8 +263,8 @@ export function CalendarWorkspace({ view }: { view: CalendarView }) {
             ))}
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
-            <button type="button" className="btn-icon" onClick={() => shift(-1)} aria-label="Previous period"><ChevronLeft size={18} aria-hidden="true" /></button>
-            <button type="button" className="btn-icon" onClick={() => shift(1)} aria-label="Next period"><ChevronRight size={18} aria-hidden="true" /></button>
+            <button type="button" className={cn("btn-icon", view === "month" && "hidden sm:inline-flex")} onClick={() => shift(-1)} aria-label="Previous period"><ChevronLeft size={18} aria-hidden="true" /></button>
+            <button type="button" className={cn("btn-icon", view === "month" && "hidden sm:inline-flex")} onClick={() => shift(1)} aria-label="Next period"><ChevronRight size={18} aria-hidden="true" /></button>
             <label htmlFor="year-select" className="sr-only">Calendar year</label>
             <select
               id="year-select"
@@ -269,7 +275,7 @@ export function CalendarWorkspace({ view }: { view: CalendarView }) {
                 const day = Math.min(fromDateKey(selectedDate).getDate(), new Date(next, month + 1, 0).getDate());
                 setSelectedDate(`${next}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`);
               }}
-              className="field-input h-10 min-h-10 w-auto py-1 text-xs font-semibold"
+              className="field-input h-11 min-h-11 w-auto py-1 text-base font-semibold sm:h-10 sm:min-h-10 sm:text-xs"
             >
               {years.map((value) => <option key={value} value={value}>{value}</option>)}
             </select>
@@ -288,29 +294,37 @@ export function CalendarWorkspace({ view }: { view: CalendarView }) {
           {view === "month" ? (
             <>
               <div className="sm:hidden">
-                <div className="panel mb-4 flex gap-1 overflow-x-auto bg-surface p-2" aria-label="Choose a date in the selected week">
-                  {Array.from({ length: 7 }, (_, index) => addDaysToKey(weekStart, index)).map((date) => {
-                    const count = occurrenceCounts.get(date) ?? 0;
-                    const isSelected = date === selectedDate;
-                    const isToday = date === todayKey();
-                    return (
-                      <button
-                        key={date}
-                        type="button"
-                        onClick={() => selectDate(date)}
-                        aria-pressed={isSelected}
-                        aria-label={`${formatDisplayDate(date, "EEEE d MMMM")}, ${count} ${count === 1 ? "event" : "events"}`}
-                        className={cn(
-                          "flex min-h-14 min-w-[48px] flex-1 flex-col items-center justify-center rounded-lg px-1 py-2 text-xs transition-colors",
-                          isSelected ? "bg-accent text-on-accent" : isToday ? "bg-accent-soft text-accent-text" : "text-muted hover:bg-surface-muted",
-                        )}
-                      >
-                        <span className="text-[10px] font-semibold uppercase tracking-wide">{formatDisplayDate(date, "EEE")}</span>
-                        <span className="mt-0.5 text-base font-semibold tabular-nums">{fromDateKey(date).getDate()}</span>
-                        <span className={cn("mt-0.5 h-1.5 w-1.5 rounded-full bg-current", count === 0 && "opacity-0")} aria-hidden="true" />
-                      </button>
-                    );
-                  })}
+                <div className="panel mb-4 bg-surface p-2">
+                  <div className="mb-2 flex items-center justify-between gap-1">
+                    <button type="button" className="btn-icon" onClick={() => shiftWeek(-1)} aria-label="Previous week"><ChevronLeft size={18} aria-hidden="true" /></button>
+                    <p className="min-w-0 text-[11px] font-semibold uppercase tracking-wide text-muted">Week of {formatDisplayDate(weekStart, settings.dateFormat)}</p>
+                    <button type="button" className="btn-icon" onClick={() => shiftWeek(1)} aria-label="Next week"><ChevronRight size={18} aria-hidden="true" /></button>
+                  </div>
+                  <ul className="flex gap-1" role="group" aria-label="Choose a date in the selected week">
+                    {Array.from({ length: 7 }, (_, index) => addDaysToKey(weekStart, index)).map((date) => {
+                      const count = occurrenceCounts.get(date) ?? 0;
+                      const isSelected = date === selectedDate;
+                      const isToday = date === todayKey();
+                      return (
+                        <li key={date} className="min-w-0 flex-1">
+                          <button
+                            type="button"
+                            onClick={() => selectDate(date)}
+                            aria-pressed={isSelected}
+                            aria-label={`${formatDisplayDate(date, "EEEE d MMMM")}, ${count} ${count === 1 ? "event" : "events"}`}
+                            className={cn(
+                              "flex min-h-14 w-full min-w-0 flex-col items-center justify-center rounded-lg px-0.5 py-2 text-[11px] transition-colors sm:text-xs",
+                              isSelected ? "bg-accent text-on-accent" : isToday ? "bg-accent-soft text-accent-text" : "text-muted hover:bg-surface-muted",
+                            )}
+                          >
+                            <span className="text-[11px] font-semibold uppercase tracking-wide">{formatDisplayDate(date, "EEE")}</span>
+                            <span className="mt-0.5 text-base font-semibold tabular-nums">{fromDateKey(date).getDate()}</span>
+                            <span className={cn("mt-0.5 h-1.5 w-1.5 rounded-full bg-current", count === 0 && "opacity-0")} aria-hidden="true" />
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
                 </div>
                 <DailyTimeline date={selectedDate} occurrences={selectedOccurrences} categories={categories} />
               </div>
@@ -323,20 +337,25 @@ export function CalendarWorkspace({ view }: { view: CalendarView }) {
                   occurrences={occurrences}
                   categories={categories}
                 />
+                <div className="mt-5 xl:hidden">
+                  <DateDetails
+                    date={selectedDate}
+                    occurrences={selectedOccurrences}
+                    categories={categories}
+                    dateFormat={settings.dateFormat}
+                    theme={resolvedTheme}
+                    canManage={permissions.canManageEvents}
+                    onAdd={openQuickAdd}
+                    sticky={false}
+                  />
+                </div>
               </div>
             </>
           ) : null}
 
           {view === "year" ? (
             <>
-              <YearOverview
-                year={year}
-                selectedDate={selectedDate}
-                counts={yearCounts}
-                onSelectDate={selectDate}
-                onSelectMonth={openMonth}
-              />
-              <div className="mt-5 xl:hidden">
+              <div className="mb-5 xl:hidden">
                 <DateDetails
                   date={selectedDate}
                   occurrences={selectedOccurrences}
@@ -348,6 +367,13 @@ export function CalendarWorkspace({ view }: { view: CalendarView }) {
                   sticky={false}
                 />
               </div>
+              <YearOverview
+                year={year}
+                selectedDate={selectedDate}
+                counts={yearCounts}
+                onSelectDate={selectDate}
+                onSelectMonth={openMonth}
+              />
             </>
           ) : null}
 
@@ -428,7 +454,7 @@ function DateDetails({ date, occurrences, categories, dateFormat, theme, canMana
             {occurrences.map((item) => (
               <li key={item.occurrenceId} className="rounded-xl border border-line bg-surface-subtle/40 p-3">
                 <div className="flex items-start justify-between gap-2">
-                  <Link href={`/events/${item.event.id}?date=${item.date}`} className="min-w-0 text-sm font-semibold text-ink hover:text-accent-text">{item.event.title}</Link>
+                  <Link href={`/events/${item.event.id}?date=${occurrenceSlotDate(item.occurrenceId, item.date)}`} className="min-w-0 break-words text-sm font-semibold text-ink hover:text-accent-text">{item.event.title}</Link>
                   <span className={cn("chip shrink-0", STATUS_TONES[item.event.status])}>{STATUS_LABELS[item.event.status]}</span>
                 </div>
                 <p className="mt-1 text-xs text-muted">

@@ -6,7 +6,7 @@ import { CalendarDays } from "lucide-react";
 import type { EventCategory, EventOccurrence } from "@/types";
 import { useApp } from "@/components/providers/app-provider";
 import { categoryAccent, categoryName, STATUS_TONES } from "@/lib/calendar-style";
-import { addDaysToKey, formatDisplayDate, formatTime, fromDateKey, occurrenceEndDate, todayKey, WEEKDAY_LABELS } from "@/lib/dates";
+import { addDaysToKey, formatDisplayDate, formatTime, fromDateKey, occurrenceEndDate, occurrenceSlotDate, todayKey, WEEKDAY_LABELS } from "@/lib/dates";
 import { STATUS_LABELS } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 
@@ -94,7 +94,7 @@ export function WeeklyTimetable({ weekStart, occurrences, categories, onSelectDa
         <p className="text-[11px] text-faint">{timed.length} timed {timed.length === 1 ? "activity" : "activities"}</p>
       </div>
 
-      <div className="lg:hidden">
+      <div className="xl:hidden">
         {days.map((date, index) => {
           const dayAllDay = allDay.filter((item) => date >= item.date && date <= occurrenceEndDate(item));
           const dayTimed = timed.filter((item) => item.date === date);
@@ -127,7 +127,7 @@ export function WeeklyTimetable({ weekStart, occurrences, categories, onSelectDa
                         {item.event.allDay || occurrenceEndDate(item) > item.date ? "All day" : formatTime(item.event.startTime, settings.timeFormat)}
                       </span>
                       <span className="min-w-0 flex-1">
-                        <Link href={`/events/${item.event.id}?date=${item.date}`} className="block text-sm font-semibold text-ink hover:text-accent-text">{item.event.title}</Link>
+                        <Link href={`/events/${item.event.id}?date=${occurrenceSlotDate(item.occurrenceId, item.date)}`} className="block break-words text-sm font-semibold text-ink hover:text-accent-text">{item.event.title}</Link>
                         <span className="mt-0.5 block text-xs text-muted">
                           {categoryName(item.event.categoryId, categories)}{item.event.location ? ` · ${item.event.location}` : ""}
                         </span>
@@ -142,7 +142,7 @@ export function WeeklyTimetable({ weekStart, occurrences, categories, onSelectDa
         })}
       </div>
 
-      <div className="hidden overflow-x-auto lg:block">
+      <div className="hidden overflow-x-auto xl:block">
         <div className="min-w-[920px]">
           <div className="grid grid-cols-[64px_repeat(7,minmax(0,1fr))] border-b border-line">
             <div className="border-r border-line" />
@@ -171,12 +171,12 @@ export function WeeklyTimetable({ weekStart, occurrences, categories, onSelectDa
                 {allDay.filter((item) => date >= item.date && date <= occurrenceEndDate(item)).map((item) => (
                   <Link
                     key={item.occurrenceId}
-                    href={`/events/${item.event.id}?date=${date}`}
+                    href={`/events/${item.event.id}?date=${occurrenceSlotDate(item.occurrenceId, item.date)}`}
                     title={`${item.event.title} · ${categoryName(item.event.categoryId, categories)} · ${STATUS_LABELS[item.event.status]}`}
                     style={{ borderLeftColor: categoryAccent(item.event.categoryId, categories, resolvedTheme) }}
                     className="mb-1 flex min-h-8 items-center rounded border-l-2 bg-accent-soft px-1.5 py-1 text-[10px] font-semibold text-accent-text transition-colors hover:bg-accent-soft/70"
                   >
-                    <span className="min-w-0 truncate">{item.event.title}</span>
+                    <span className="min-w-0 break-words">{item.event.title}</span>
                     {item.event.status !== "confirmed" ? <span className="sr-only">{STATUS_LABELS[item.event.status]}</span> : null}
                   </Link>
                 ))}
@@ -184,7 +184,7 @@ export function WeeklyTimetable({ weekStart, occurrences, categories, onSelectDa
             ))}
           </div>
 
-          <div className="relative grid grid-cols-[64px_repeat(7,minmax(0,1fr))]" style={{ height: totalHeight + 24 }} aria-label="Weekly timetable">
+          <div className="relative grid grid-cols-[64px_repeat(7,minmax(0,1fr))]" style={{ height: totalHeight + 24 }} role="group" aria-label="Weekly timetable">
             <div className="relative border-r border-line">
               {Array.from({ length: endHour - startHour }, (_, index) => (
                 <div key={index} className="absolute left-0 right-0 flex justify-end pr-2 text-[10px] font-medium tabular-nums text-faint" style={{ top: index * hourHeight - 6 }}>
@@ -212,7 +212,7 @@ export function WeeklyTimetable({ weekStart, occurrences, categories, onSelectDa
                     return (
                       <Link
                         key={item.occurrenceId}
-                        href={`/events/${item.event.id}?date=${date}`}
+                        href={`/events/${item.event.id}?date=${occurrenceSlotDate(item.occurrenceId, item.date)}`}
                         title={`${item.event.title} · ${categoryName(item.event.categoryId, categories)} · ${STATUS_LABELS[item.event.status]}`}
                         style={{
                           top: ((startMinutes / 60) - startHour) * hourHeight + 1,
@@ -223,7 +223,7 @@ export function WeeklyTimetable({ weekStart, occurrences, categories, onSelectDa
                         }}
                         className="absolute overflow-hidden rounded-md border-l-2 bg-surface-muted px-1.5 py-1 text-[10px] font-semibold leading-tight text-ink transition-colors hover:bg-accent-soft focus-visible:bg-accent-soft"
                       >
-                        <span className="block truncate">{item.event.title}</span>
+                        <span className="block break-words">{item.event.title}</span>
                         <span className="block truncate text-accent-text">{formatTime(item.event.startTime, settings.timeFormat)}</span>
                         {item.event.status !== "confirmed" ? <span className="block truncate text-[9px] font-medium text-muted">{STATUS_LABELS[item.event.status]}</span> : null}
                       </Link>
@@ -238,7 +238,7 @@ export function WeeklyTimetable({ weekStart, occurrences, categories, onSelectDa
 
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-3 text-xs text-muted">
         <span className="flex items-center gap-2"><CalendarDays size={14} aria-hidden="true" /> {timed.length} timed {timed.length === 1 ? "activity" : "activities"} this week</span>
-        <button type="button" className="font-semibold text-accent-text hover:underline" onClick={() => onSelectDate(todayKey())}>Open today</button>
+        <button type="button" className="btn btn-ghost btn-sm min-h-11 px-2" onClick={() => onSelectDate(todayKey())}>Open today</button>
       </div>
     </div>
   );

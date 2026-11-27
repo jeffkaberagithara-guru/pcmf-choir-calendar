@@ -7,7 +7,7 @@ import { useApp } from "@/components/providers/app-provider";
 import { EmptyState } from "@/components/ui/empty-state";
 import { buildAgendaGroups, type AgendaGroup } from "@/lib/agenda";
 import { categoryAccent, categoryName, STATUS_TONES } from "@/lib/calendar-style";
-import { formatDisplayDate, formatTime } from "@/lib/dates";
+import { formatDisplayDate, formatTime, occurrenceSlotDate } from "@/lib/dates";
 import { STATUS_LABELS } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 
@@ -27,6 +27,7 @@ export function AgendaView({ anchor, occurrences, categories }: AgendaViewProps)
     if (group) assigned.get(group.key)!.push(item);
   }
   const bucketed = groups.map((group) => ({ ...group, items: assigned.get(group.key) ?? [] }));
+  const isEmpty = occurrences.length === 0;
 
   return (
     <div className="space-y-5">
@@ -37,7 +38,7 @@ export function AgendaView({ anchor, occurrences, categories }: AgendaViewProps)
         </p>
       </div>
 
-      {bucketed.map((group) => (
+      {!isEmpty && bucketed.map((group) => (
         <section key={group.key} aria-labelledby={`agenda-${group.key}`} className="panel overflow-hidden bg-surface">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface-subtle px-4 py-3">
             <h2 id={`agenda-${group.key}`} className="editorial-title text-lg text-ink">{group.label}</h2>
@@ -56,7 +57,7 @@ export function AgendaView({ anchor, occurrences, categories }: AgendaViewProps)
                     <span className="text-[11px] text-faint sm:mt-0.5 sm:block">{formatDisplayDate(item.date, "EEE d MMM")}</span>
                   </div>
                   <div className="min-w-0">
-                    <Link href={`/events/${item.event.id}?date=${item.date}`} className="text-sm font-semibold text-ink hover:text-accent-text">{item.event.title}</Link>
+                    <Link href={`/events/${item.event.id}?date=${occurrenceSlotDate(item.occurrenceId, item.date)}`} className="break-words text-sm font-semibold text-ink hover:text-accent-text">{item.event.title}</Link>
                     <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
                       <span className="inline-flex items-center gap-1.5">
                         <span className="h-2 w-2 rounded-full" style={{ backgroundColor: categoryAccent(item.event.categoryId, categories, resolvedTheme) }} aria-hidden="true" />
@@ -74,7 +75,7 @@ export function AgendaView({ anchor, occurrences, categories }: AgendaViewProps)
         </section>
       ))}
 
-      {occurrences.length === 0 ? (
+      {isEmpty ? (
         <div className="panel bg-surface">
           <EmptyState
             title="No upcoming activities"

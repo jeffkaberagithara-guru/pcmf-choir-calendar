@@ -76,7 +76,7 @@ export function MonthlyCalendar({ year, month, selectedDate, onSelectDate, occur
                     type="button"
                     onClick={() => onSelectDate(cell.key)}
                     aria-label={`Show all ${items.length} events on ${formatDisplayDate(cell.key, "d MMMM")}`}
-                    className="flex min-h-6 w-full items-center rounded px-1 text-left text-[10px] font-semibold text-accent-text hover:bg-accent-soft"
+                    className="flex min-h-11 w-full items-center rounded px-1 text-left text-[10px] font-semibold text-accent-text hover:bg-accent-soft"
                   >
                     +{items.length - 2} more
                   </button>
@@ -87,7 +87,7 @@ export function MonthlyCalendar({ year, month, selectedDate, onSelectDate, occur
                   type="button"
                   onClick={() => openQuickAdd(cell.key)}
                   aria-label={`Add event on ${formatDisplayDate(cell.key, "EEEE d MMMM yyyy")}`}
-                  className="absolute bottom-1 right-1 hidden h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-muted opacity-0 transition-colors hover:border-line-strong hover:text-accent-text focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 sm:flex"
+                  className="show-on-touch absolute bottom-1 right-1 flex h-11 w-11 items-center justify-center rounded-lg border border-line bg-surface text-muted opacity-0 transition-colors hover:border-line-strong hover:text-accent-text focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100"
                 >
                   <Plus size={15} aria-hidden="true" />
                 </button>

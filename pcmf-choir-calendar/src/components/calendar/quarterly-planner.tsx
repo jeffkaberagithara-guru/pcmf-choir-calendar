@@ -12,7 +12,8 @@ import { exportEventsCsv, exportEventsIcs } from "@/lib/export";
 import { categoryAccent, categoryName, STATUS_TONES } from "@/lib/calendar-style";
 import {
   addYearsToKey, eventHorizonEnd, expandOccurrences, formatDisplayDate, formatTime,
-  INITIAL_YEAR, MAX_YEAR, MIN_YEAR, MONTH_NAMES, occurrenceConflicts, quarterMonths, todayKey,
+  INITIAL_YEAR, MAX_YEAR, MIN_YEAR, MONTH_NAMES, occurrenceConflicts, occurrenceSlotDate,
+  quarterMonths, todayKey,
 } from "@/lib/dates";
 import { STATUS_LABELS } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
@@ -26,7 +27,8 @@ export function QuarterlyPlanner() {
     [allEvents, permissions.canViewPrivate],
   );
   const categories = useAllCategories();
-  const [year, setYear] = useState(INITIAL_YEAR);
+  const [year, setYear] = useState(() => settings.initialYear || INITIAL_YEAR);
+  const [yearManuallySet, setYearManuallySet] = useState(false);
   const [quarter, setQuarter] = useState(1);
 
   const allRange = useMemo(() => {
@@ -51,9 +53,14 @@ export function QuarterlyPlanner() {
   }, [events, allRange, settings.initialYear]);
 
   useEffect(() => {
-    if (!initialized || years.includes(year)) return;
-    setYear(years[0] ?? INITIAL_YEAR);
-  }, [initialized, years, year]);
+    if (!initialized || yearManuallySet) return;
+    setYear(settings.initialYear);
+  }, [initialized, settings.initialYear, yearManuallySet]);
+
+  useEffect(() => {
+    if (!initialized || yearManuallySet || years.includes(year)) return;
+    setYear(years[0] ?? settings.initialYear);
+  }, [initialized, years, year, yearManuallySet, settings.initialYear]);
 
   const months = useMemo(() => quarterMonths(quarter as 1 | 2 | 3 | 4), [quarter]);
 
@@ -114,7 +121,10 @@ export function QuarterlyPlanner() {
 
       <div className="mb-6 flex flex-wrap items-end gap-4">
         <Field label="Planning year" htmlFor="planner-year" className="w-36">
-          <SelectInput id="planner-year" value={year} onChange={(change) => setYear(Number(change.target.value))}>
+          <SelectInput id="planner-year" value={year} onChange={(change) => {
+            setYearManuallySet(true);
+            setYear(Number(change.target.value));
+          }}>
             {years.map((value) => <option key={value} value={value}>{value}</option>)}
           </SelectInput>
         </Field>
@@ -174,8 +184,8 @@ export function QuarterlyPlanner() {
                       {items.map((occurrence) => (
                         <li key={occurrence.occurrenceId} className="print-break rounded-xl border border-line p-3 transition-colors hover:bg-surface-subtle/60">
                           <div className="flex items-start justify-between gap-2">
-                            <Link href={`/events/${occurrence.event.id}?date=${occurrence.date}`} className="min-w-0 flex-1 text-sm font-semibold text-ink hover:text-accent-text">
-                              <span className="block truncate">{occurrence.event.title}</span>
+                            <Link href={`/events/${occurrence.event.id}?date=${occurrenceSlotDate(occurrence.occurrenceId, occurrence.date)}`} className="min-w-0 flex-1 text-sm font-semibold text-ink hover:text-accent-text">
+                              <span className="block break-words">{occurrence.event.title}</span>
                             </Link>
                             <span className={cn("chip shrink-0", STATUS_TONES[occurrence.event.status])}>{STATUS_LABELS[occurrence.event.status]}</span>
                           </div>

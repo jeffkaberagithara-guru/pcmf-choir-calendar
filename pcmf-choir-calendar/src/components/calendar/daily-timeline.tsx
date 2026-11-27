@@ -6,7 +6,7 @@ import type { EventCategory, EventOccurrence } from "@/types";
 import { useApp } from "@/components/providers/app-provider";
 import { EmptyState } from "@/components/ui/empty-state";
 import { categoryAccent, categoryName, STATUS_TONES } from "@/lib/calendar-style";
-import { formatDisplayDate, formatTime, occurrenceEndDate } from "@/lib/dates";
+import { formatDisplayDate, formatTime, occurrenceEndDate, occurrenceSlotDate } from "@/lib/dates";
 import { STATUS_LABELS } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 
@@ -40,7 +40,7 @@ export function DailyTimeline({ date, occurrences, categories }: DailyTimelinePr
             {allDay.map((item) => (
               <li key={item.occurrenceId}>
                 <Link
-                  href={`/events/${item.event.id}?date=${item.date}`}
+                  href={`/events/${item.event.id}?date=${occurrenceSlotDate(item.occurrenceId, item.date)}`}
                   className="flex min-h-14 items-center gap-3 rounded-xl border border-line bg-surface-subtle/60 p-3 transition-colors hover:border-line-strong hover:bg-accent-soft/40"
                 >
                   <span className="h-9 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: categoryAccent(item.event.categoryId, categories, resolvedTheme) }} aria-hidden="true" />
@@ -72,7 +72,7 @@ export function DailyTimeline({ date, occurrences, categories }: DailyTimelinePr
                   <span className="absolute inset-y-4 left-0 w-1 rounded-full" style={{ backgroundColor: categoryAccent(item.event.categoryId, categories, resolvedTheme) }} aria-hidden="true" />
                   <div className="flex flex-wrap items-start justify-between gap-2 pl-3">
                     <div className="min-w-0">
-                      <Link href={`/events/${item.event.id}?date=${item.date}`} className="editorial-title block text-lg text-ink hover:text-accent-text">{item.event.title}</Link>
+                      <Link href={`/events/${item.event.id}?date=${occurrenceSlotDate(item.occurrenceId, item.date)}`} className="editorial-title block break-words text-lg text-ink hover:text-accent-text">{item.event.title}</Link>
                       <p className="mt-1 text-xs font-medium text-muted">{categoryName(item.event.categoryId, categories)}</p>
                     </div>
                     <span className={cn("chip shrink-0", STATUS_TONES[item.event.status])}>{STATUS_LABELS[item.event.status]}</span>
