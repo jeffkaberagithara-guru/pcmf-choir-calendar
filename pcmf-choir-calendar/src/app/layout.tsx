@@ -21,12 +21,8 @@ export const metadata: Metadata = {
   applicationName: "PCMF Choir Calendar & Events",
   appleWebApp: { capable: true, statusBarStyle: "default", title: "PCMF Choir" },
   icons: {
-    icon: [
-      { url: "/PCMF%20Logo.png", sizes: "320x320", type: "image/png" },
-      { url: "/favicon.svg", type: "image/svg+xml" },
-      { url: "/favicon.ico", sizes: "16x16 32x32 48x48" },
-    ],
-    apple: [{ url: "/PCMF%20Logo.png", sizes: "320x320", type: "image/png" }],
+    icon: [{ url: "/PCMF%20Logo.png?v=2", sizes: "320x320", type: "image/png" }],
+    apple: [{ url: "/PCMF%20Logo.png?v=2", sizes: "320x320", type: "image/png" }],
   },
   manifest: "/manifest.webmanifest",
 };

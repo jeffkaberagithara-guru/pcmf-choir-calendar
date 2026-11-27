@@ -1,5 +1,5 @@
-const CACHE = "pcmf-shell-v10";
-const RSC_CACHE = "pcmf-rsc-v10";
+const CACHE = "pcmf-shell-v11";
+const RSC_CACHE = "pcmf-rsc-v11";
 const SHELL = [
   "/calendar",
   "/calendar/day",
@@ -17,6 +17,7 @@ const SHELL = [
   "/offline.html",
   "/manifest.webmanifest",
   "/PCMF%20Logo.png",
+  "/PCMF%20Logo.png?v=2",
   "/pcmf-logo-fitted.png",
   "/pcmf-logo-fitted-light.png",
   "/favicon.ico",
