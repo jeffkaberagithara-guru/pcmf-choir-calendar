@@ -1,12 +1,21 @@
+"use client";
+
+import { Suspense } from "react";
+import { useSearchParams } from "next/navigation";
 import { TaskManager } from "@/components/tasks/task-manager";
 
-export const metadata = { title: "Follow-ups" };
-
-interface PageProps {
-  searchParams: Promise<{ event?: string }>;
+function FollowUpsContent() {
+  const params = useSearchParams();
+  return <TaskManager entity="followups" eventFilter={params.get("event") ?? null} />;
 }
 
-export default async function FollowUpsPage({ searchParams }: PageProps) {
-  const { event } = await searchParams;
-  return <TaskManager entity="followups" eventFilter={event ?? null} />;
+export default function FollowUpsPage() {
+  return (
+    <>
+      <title>Follow-ups · PCMF Choir</title>
+      <Suspense fallback={null}>
+        <FollowUpsContent />
+      </Suspense>
+    </>
+  );
 }
