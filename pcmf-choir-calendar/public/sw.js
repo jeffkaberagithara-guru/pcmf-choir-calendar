@@ -1,5 +1,5 @@
-const CACHE = "pcmf-shell-v11";
-const RSC_CACHE = "pcmf-rsc-v11";
+const CACHE = "pcmf-shell-v12";
+const RSC_CACHE = "pcmf-rsc-v12";
 const SHELL = [
   "/calendar",
   "/calendar/day",
@@ -10,6 +10,7 @@ const SHELL = [
   "/planner",
   "/follow-ups",
   "/responsibilities",
+  "/guide",
   "/settings",
   "/print",
   "/welcome",
