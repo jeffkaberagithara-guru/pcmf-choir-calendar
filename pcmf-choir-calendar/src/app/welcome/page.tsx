@@ -103,7 +103,7 @@ export default function WelcomePage() {
           <div className="mt-8 rounded-xl border border-line bg-note p-4">
             <p className="flex items-center gap-2 text-xs font-semibold text-ink"><LockKeyhole size={14} aria-hidden="true" /> About this device session</p>
             <p className="mt-2 text-xs leading-relaxed text-muted">
-              These options create a local demo role and permission snapshot only — they do not authenticate a new user. Shared accounts and synchronisation require Supabase to be configured.
+              These options create a local demo role and permission snapshot only — they do not authenticate a new user. Shared accounts and synchronisation require Supabase to be configured. After you continue, open Guide in the navigation for a full walkthrough.
             </p>
             {supabaseConfigured ? (
               <Link href="/signin" className="btn btn-secondary btn-sm mt-4">Sign in to the shared calendar</Link>

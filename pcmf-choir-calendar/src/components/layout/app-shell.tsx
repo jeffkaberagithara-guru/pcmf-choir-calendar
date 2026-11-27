@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import {
-  CalendarDays, CalendarRange, Check, ChevronDown, CloudOff, ListChecks,
+  BookOpen, CalendarDays, CalendarRange, Check, ChevronDown, CloudOff, ListChecks,
   ListTodo, Menu, Moon, Plus, RefreshCw, Search, Settings, Sun, UserRound,
   UsersRound, X, Monitor, LogOut,
 } from "lucide-react";
@@ -20,6 +20,7 @@ const NAV = [
   { href: "/planner", label: "Quarterly Planner", icon: ListChecks },
   { href: "/follow-ups", label: "Follow-ups", icon: ListTodo },
   { href: "/responsibilities", label: "Responsibilities", icon: UsersRound },
+  { href: "/guide", label: "Guide", icon: BookOpen },
   { href: "/settings", label: "Settings", icon: Settings },
 ] as const;
 
@@ -226,7 +227,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const drawerCloseRef = useRef<HTMLButtonElement | null>(null);
   const drawerNav = [
     { href: "/settings", label: "Settings", icon: Settings },
-    ...NAV.slice(0, 5),
+    ...NAV.filter((item) => item.href !== "/settings"),
     { href: "/events?focus=search", label: "Search events", icon: Search },
   ];
 
