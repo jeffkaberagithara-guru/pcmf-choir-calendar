@@ -49,7 +49,7 @@ export default function WelcomePage() {
         <div className="pointer-events-none absolute -right-28 -top-28 h-96 w-96 rounded-full border border-on-inverse/10" aria-hidden="true" />
         <div className="pointer-events-none absolute -bottom-40 -left-20 h-[28rem] w-[28rem] rounded-full border border-on-inverse/10" aria-hidden="true" />
         <div className="relative flex items-center gap-3">
-          <BrandLogo size={48} className="h-12 w-12" priority onDark />
+          <BrandLogo size={48} className="h-12 w-12" priority />
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-on-inverse">PCMF Choir</p>
             <p className="text-[10px] uppercase tracking-[0.18em] text-on-inverse/60">Calendar &amp; Events</p>

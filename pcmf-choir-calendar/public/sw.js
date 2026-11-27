@@ -1,5 +1,5 @@
-const CACHE = "pcmf-shell-v8";
-const RSC_CACHE = "pcmf-rsc-v8";
+const CACHE = "pcmf-shell-v10";
+const RSC_CACHE = "pcmf-rsc-v10";
 const SHELL = [
   "/calendar",
   "/calendar/day",
@@ -16,7 +16,7 @@ const SHELL = [
   "/signin",
   "/offline.html",
   "/manifest.webmanifest",
-  "/PCMF Logo.png",
+  "/PCMF%20Logo.png",
   "/pcmf-logo-fitted.png",
   "/pcmf-logo-fitted-light.png",
   "/favicon.ico",
@@ -27,6 +27,8 @@ const SHELL = [
   "/icons/favicon-32.png",
   "/icons/favicon-48.png",
   "/icons/icon-192.png",
+  "/icons/icon-512.png",
+  "/icons/icon-maskable-512.png",
   "/icons/apple-touch-icon.png",
 ];
 function isCacheableAsset(pathname) {

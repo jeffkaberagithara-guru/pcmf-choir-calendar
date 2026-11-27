@@ -33,10 +33,10 @@ function pageTitle(pathname: string): string {
   return found?.label ?? "Calendar";
 }
 
-function Brand({ decorative = false, onDark = false }: { decorative?: boolean; onDark?: boolean }) {
+function Brand({ decorative = false }: { decorative?: boolean }) {
   return (
     <Link href="/calendar" className="group flex min-h-11 items-center gap-3 rounded-lg focus-visible:outline-offset-4">
-      <BrandLogo size={44} className="h-11 w-11 shrink-0" priority decorative={decorative} onDark={onDark} />
+      <BrandLogo size={44} className="h-11 w-11 shrink-0" priority decorative={decorative} />
       <span className="hidden min-w-0 sm:block">
         <span className="block text-[13px] font-bold uppercase leading-tight tracking-[0.13em] text-ink">PCMF Choir</span>
         <span className="block truncate text-[10px] font-medium uppercase tracking-[0.14em] text-faint">Calendar &amp; Events</span>
@@ -219,7 +219,7 @@ function ProfileMenu({ compact = false, dropUp = false }: { compact?: boolean; d
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { initialized, authLoading, session, permissions, openQuickAdd, resolvedTheme } = useApp();
+  const { initialized, authLoading, session, permissions, openQuickAdd } = useApp();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const drawerTriggerRef = useRef<HTMLButtonElement | null>(null);
   const drawerPanelRef = useRef<HTMLDivElement | null>(null);
@@ -302,7 +302,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </a>
 
       <aside data-no-print className="fixed inset-y-0 left-0 z-30 hidden w-[248px] flex-col border-r border-line bg-surface px-4 py-6 lg:flex">
-        <div className="px-2"><Brand onDark={resolvedTheme === "dark"} /></div>
+        <div className="px-2"><Brand /></div>
         <p className="eyebrow mt-10 px-3">Workspace</p>
         <nav className="mt-3 space-y-1" aria-label="Main navigation">
           {NAV.map((item) => {
@@ -335,7 +335,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="lg:pl-[248px]">
         <header data-no-print className="sticky top-0 z-20 border-b border-line bg-canvas/95 backdrop-blur-md">
           <div className="mx-auto flex h-[68px] max-w-[1600px] items-center gap-2 px-3 sm:gap-3 sm:px-6 lg:px-9">
-            <div className="lg:hidden"><Brand onDark={resolvedTheme === "dark"} /></div>
+            <div className="lg:hidden"><Brand /></div>
             <div className="hidden min-w-0 flex-1 lg:block">
               <p className="editorial-title truncate text-xl text-ink">{title}</p>
               <p className="text-[11px] font-medium text-faint">{formatInNairobi("EEEE, d MMMM yyyy")} · Africa/Nairobi</p>
@@ -410,7 +410,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             className="absolute inset-y-0 right-0 flex w-[min(20rem,calc(100vw-1rem))] flex-col overflow-y-auto bg-surface p-5 shadow-modal"
           >
             <div className="flex items-center justify-between gap-2">
-              <Brand decorative onDark={resolvedTheme === "dark"} />
+              <Brand decorative />
               <button ref={drawerCloseRef} type="button" className="btn-icon" onClick={() => closeDrawer()} aria-label="Close navigation menu"><X size={19} aria-hidden="true" /></button>
             </div>
             <nav className="mt-8 space-y-1" aria-label="Mobile drawer navigation">

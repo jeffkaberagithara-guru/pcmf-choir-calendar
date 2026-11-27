@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Download, WifiOff, X } from "lucide-react";
+import { BrandLogo } from "@/components/layout/brand-logo";
 import { useApp } from "@/components/providers/app-provider";
 
 interface BeforeInstallPromptEvent extends Event {
@@ -111,6 +112,7 @@ export function ServiceWorkerRegistrar() {
 
   return (
     <div data-no-print className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-4 z-40 w-[min(22rem,calc(100vw-2rem))] rounded-xl border border-line bg-surface p-4 shadow-modal sm:bottom-6">
+      <BrandLogo size={36} className="mb-2 h-9 w-9" />
       <button type="button" className="btn-icon absolute right-2 top-2 h-11 w-11" onClick={dismissInstall} aria-label="Dismiss install hint">
         <X size={14} aria-hidden="true" />
       </button>
