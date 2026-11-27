@@ -6,7 +6,8 @@ import { CalendarDays } from "lucide-react";
 import type { EventCategory, EventOccurrence } from "@/types";
 import { useApp } from "@/components/providers/app-provider";
 import { categoryAccent, categoryName, STATUS_TONES } from "@/lib/calendar-style";
-import { addDaysToKey, formatDisplayDate, formatTime, fromDateKey, occurrenceEndDate, occurrenceSlotDate, todayKey, WEEKDAY_LABELS } from "@/lib/dates";
+import { addDaysToKey, formatDisplayDate, formatTime, fromDateKey, occurrenceSlotDate, todayKey, WEEKDAY_LABELS } from "@/lib/dates";
+import { canonicalEndDate, canonicalOccurrences } from "@/lib/export";
 import { STATUS_LABELS } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 
@@ -77,8 +78,9 @@ export function WeeklyTimetable({ weekStart, occurrences, categories, onSelectDa
   }, []);
 
   const days = Array.from({ length: 7 }, (_, index) => addDaysToKey(weekStart, index));
-  const timed = occurrences.filter((item) => !item.event.allDay && occurrenceEndDate(item) === item.date);
-  const allDay = occurrences.filter((item) => item.event.allDay || occurrenceEndDate(item) > item.date);
+  const canonical = canonicalOccurrences(occurrences);
+  const timed = canonical.filter((item) => !item.event.allDay && canonicalEndDate(item) === item.date);
+  const allDay = canonical.filter((item) => item.event.allDay || canonicalEndDate(item) > item.date);
   const hours = timed.flatMap((item) => [Number(item.event.startTime.slice(0, 2)), Number(item.event.endTime.slice(0, 2)) + (item.event.endTime.endsWith("00") ? 0 : 1)]);
   const startHour = Math.max(0, Math.min(6, ...hours));
   const endHour = Math.min(24, Math.max(22, ...hours));
@@ -96,7 +98,7 @@ export function WeeklyTimetable({ weekStart, occurrences, categories, onSelectDa
 
       <div className="xl:hidden">
         {days.map((date, index) => {
-          const dayAllDay = allDay.filter((item) => date >= item.date && date <= occurrenceEndDate(item));
+          const dayAllDay = allDay.filter((item) => date >= item.date && date <= canonicalEndDate(item));
           const dayTimed = timed.filter((item) => item.date === date);
           const dayItems = [...dayAllDay, ...dayTimed];
           const isToday = date === now.date;
@@ -124,7 +126,7 @@ export function WeeklyTimetable({ weekStart, occurrences, categories, onSelectDa
                   {dayItems.map((item) => (
                     <li key={item.occurrenceId} className="flex flex-wrap items-start gap-x-3 gap-y-2 rounded-xl border border-line bg-surface-subtle/60 p-3">
                       <span className="w-16 shrink-0 text-xs font-semibold tabular-nums text-accent-text">
-                        {item.event.allDay || occurrenceEndDate(item) > item.date ? "All day" : formatTime(item.event.startTime, settings.timeFormat)}
+                        {item.event.allDay || canonicalEndDate(item) > item.date ? "All day" : formatTime(item.event.startTime, settings.timeFormat)}
                       </span>
                       <span className="min-w-0 flex-1">
                         <Link href={`/events/${item.event.id}?date=${occurrenceSlotDate(item.occurrenceId, item.date)}`} className="block break-words text-sm font-semibold text-ink hover:text-accent-text">{item.event.title}</Link>
@@ -168,7 +170,7 @@ export function WeeklyTimetable({ weekStart, occurrences, categories, onSelectDa
             <div className="flex items-center justify-center border-r border-line px-2 py-2 text-[10px] font-semibold uppercase tracking-wide text-faint">All day</div>
             {days.map((date) => (
               <div key={date} className="min-h-12 border-r border-line p-1 last:border-r-0">
-                {allDay.filter((item) => date >= item.date && date <= occurrenceEndDate(item)).map((item) => (
+                {allDay.filter((item) => date >= item.date && date <= canonicalEndDate(item)).map((item) => (
                   <Link
                     key={item.occurrenceId}
                     href={`/events/${item.event.id}?date=${occurrenceSlotDate(item.occurrenceId, item.date)}`}

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { buildAgendaGroups } from "@/lib/agenda";
 import { addDaysToKey } from "@/lib/dates";
-import { csvCell } from "@/lib/export";
+import { canonicalEndDate, canonicalOccurrences, csvCell } from "@/lib/export";
+import type { EventOccurrence } from "@/types";
 
 describe("buildAgendaGroups", () => {
   const anchors = ["2027-01-31", "2027-04-30", "2027-07-31", "2027-12-31", "2027-01-01"];
@@ -42,5 +43,31 @@ describe("csvCell", () => {
   it("preserves normal values and quotes", () => {
     expect(csvCell("Sunday service")).toBe("\"Sunday service\"");
     expect(csvCell("A \"quoted\" title")).toBe("\"A \"\"quoted\"\" title\"");
+  });
+});
+
+describe("canonical occurrences", () => {
+  it("collapses clipped multi-day slots and keeps the full span", () => {
+    const event = {
+      startDate: "2027-01-04",
+      endDate: "2027-01-06",
+      startTime: "09:00",
+      endTime: "10:00",
+      allDay: false,
+    } as EventOccurrence["event"];
+    const base: EventOccurrence = {
+      event,
+      date: "2027-01-04",
+      occurrenceId: "event-1@2027-01-04",
+      isRecurringInstance: false,
+    };
+    const clipped: EventOccurrence = {
+      ...base,
+      date: "2027-01-05",
+      occurrenceId: "event-1@2027-01-04#2027-01-05",
+    };
+
+    expect(canonicalOccurrences([clipped, base])).toEqual([base]);
+    expect(canonicalEndDate(base)).toBe("2027-01-06");
   });
 });

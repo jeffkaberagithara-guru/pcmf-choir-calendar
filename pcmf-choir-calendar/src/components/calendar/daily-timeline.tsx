@@ -6,7 +6,8 @@ import type { EventCategory, EventOccurrence } from "@/types";
 import { useApp } from "@/components/providers/app-provider";
 import { EmptyState } from "@/components/ui/empty-state";
 import { categoryAccent, categoryName, STATUS_TONES } from "@/lib/calendar-style";
-import { formatDisplayDate, formatTime, occurrenceEndDate, occurrenceSlotDate } from "@/lib/dates";
+import { formatDisplayDate, formatTime, occurrenceSlotDate } from "@/lib/dates";
+import { canonicalEndDate, canonicalOccurrences } from "@/lib/export";
 import { STATUS_LABELS } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 
@@ -18,9 +19,10 @@ interface DailyTimelineProps {
 
 export function DailyTimeline({ date, occurrences, categories }: DailyTimelineProps) {
   const { permissions, openQuickAdd, resolvedTheme, settings } = useApp();
-  const allDay = occurrences.filter((item) => item.event.allDay || occurrenceEndDate(item) > item.date);
-  const timed = [...occurrences]
-    .filter((item) => !item.event.allDay && occurrenceEndDate(item) === item.date)
+  const canonical = canonicalOccurrences(occurrences);
+  const allDay = canonical.filter((item) => item.event.allDay || canonicalEndDate(item) > item.date);
+  const timed = [...canonical]
+    .filter((item) => !item.event.allDay && canonicalEndDate(item) === item.date)
     .sort((a, b) => a.event.startTime.localeCompare(b.event.startTime));
 
   return (
@@ -30,7 +32,7 @@ export function DailyTimeline({ date, occurrences, categories }: DailyTimelinePr
           <p className="eyebrow text-caution-text">{formatDisplayDate(date, "EEEE")}</p>
           <h2 className="editorial-title mt-1 text-2xl text-ink sm:text-3xl">{formatDisplayDate(date, settings.dateFormat)}</h2>
         </div>
-        <p className="text-sm text-muted">{occurrences.length} {occurrences.length === 1 ? "activity" : "activities"}</p>
+        <p className="text-sm text-muted">{canonical.length} {canonical.length === 1 ? "activity" : "activities"}</p>
       </div>
 
       {allDay.length > 0 ? (
@@ -90,7 +92,7 @@ export function DailyTimeline({ date, occurrences, categories }: DailyTimelinePr
         </section>
       ) : null}
 
-      {occurrences.length === 0 ? (
+      {canonical.length === 0 ? (
         <EmptyState
           icon={<BookOpen size={21} aria-hidden="true" />}
           title="A quiet day in the calendar"
